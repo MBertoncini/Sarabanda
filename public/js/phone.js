@@ -1,6 +1,7 @@
 import { avatar, drawButton, fitText, h, hydrateSprites, installTiles, medal, splitTitle, sprite, syncList, toaster } from './pixel.js';
 import { drawPhoto, openPhoto } from './photo.js';
 import { celebration } from './celebrate.js';
+import { omino } from './omino.js';
 
 const $ = id => document.getElementById(id);
 installTiles();
@@ -94,9 +95,11 @@ function takenIn(key, all) {
 
 const soundName = file => SOUND_NAMES[fileLabel(file)] ?? fileLabel(file);
 
-// ---- Foto di gruppo. La fotocamera nella pagina richiederebbe HTTPS: si usa quella del telefono.
+// ---- La foto. La fotocamera nella pagina richiederebbe HTTPS: si usa quella del telefono.
 
 const photoCanvas = $('photo').querySelector('canvas');
+const dancer = omino(null, 'dance'); // anteprima dell'omino scelto
+$('dancer').append(dancer);
 let photo = null;
 let usePhoto = false;
 let view = { x: 0.5, y: 0.5, zoom: 1 };
@@ -155,8 +158,8 @@ fetch('/api/options').then(r => r.json()).then(data => {
     options = data;
     $('name').placeholder = pick(options.teamNames);
     $('members').placeholder = options.membersHint;
-    $('avatars').replaceChildren(...options.avatars.map((id, i) => {
-        const b = h('button', { type: 'button', 'aria-label': `Immagine ${i + 1}`, onclick: () => { chosenAvatar = id; usePhoto = false; render(); } }, avatar(id));
+    $('avatars').replaceChildren(...options.avatars.map(id => {
+        const b = h('button', { type: 'button', 'aria-label': id, onclick: () => { chosenAvatar = id; usePhoto = false; render(); } }, avatar(id));
         b.dataset.value = id;
         return b;
     }));
@@ -182,6 +185,7 @@ function renderLogin() {
         }
     };
     mark($('avatars'), avatars, usePhoto ? null : chosenAvatar);
+    dancer.face = usePhoto ? photoCanvas : chosenAvatar;
     $('photo-box').hidden = !photo;
     $('photo').classList.toggle('chosen', usePhoto);
     mark($('sounds'), sounds, chosenSound);
@@ -259,7 +263,7 @@ function renderPlay(me) {
     $('other').hidden = look !== 'other';
     if (look === 'other' && $('other').dataset.id !== game.bookedId) {
         $('other').dataset.id = game.bookedId;
-        $('other').replaceChildren(avatar(game.teams.find(t => t.id === game.bookedId).avatar));
+        $('other').replaceChildren(omino(game.teams.find(t => t.id === game.bookedId).avatar, 'happy'));
     }
     drawButton(buttonCanvas, look === 'other' ? 'off' : look, pressed || look === 'mine');
     if (look === 'mine' && !wasMine) navigator.vibrate?.([80, 40, 160]);

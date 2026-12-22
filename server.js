@@ -13,8 +13,7 @@ const PORT = Number(process.env.PORT) || 3000;
 const BASE = process.pkg ? path.dirname(process.execPath) : __dirname;
 const DIR = {
     public: path.join(BASE, 'public'),
-    gif: path.join(BASE, 'GIF'),
-    pixel: path.join(BASE, 'GIF', 'pixel'), // versioni leggere, create da "npm run gif"
+    faces: path.join(BASE, 'Facce'), // quelle di serie si rifanno con "npm run facce"
     sounds: path.join(BASE, 'Sounds'),
     hints: path.join(BASE, 'Hint')
 };
@@ -49,11 +48,10 @@ function listFiles(dir, filter) {
 
 const baseName = f => f.replace(/\.[^.]+$/, '');
 
-// id avatar (nome senza estensione) -> file da servire; la versione leggera ha la precedenza
+// id della faccia (nome senza estensione) -> file da servire
 function avatarMap() {
     const map = new Map();
-    for (const f of listFiles(DIR.gif, IMAGE)) map.set(baseName(f), path.join(DIR.gif, f));
-    for (const f of listFiles(DIR.pixel, IMAGE)) map.set(baseName(f), path.join(DIR.pixel, f));
+    for (const f of listFiles(DIR.faces, IMAGE)) map.set(baseName(f), path.join(DIR.faces, f));
     return map;
 }
 
@@ -289,7 +287,7 @@ const phoneEvents = {
         }
         const photo = data.photo ? data.photo : null;
         if (photo && !isPhoto(photo)) return fail('Foto non valida, riprova a scattarla.');
-        if (!photo && avatars.length && !avatars.includes(data.avatar)) return fail('Scegli un\'immagine.');
+        if (!photo && avatars.length && !avatars.includes(data.avatar)) return fail('Scegli una faccia.');
         if (sounds.length && !sounds.includes(data.sound)) return fail('Scegli un suono.');
 
         // Doppioni ammessi solo quando le scelte libere sono finite
@@ -297,7 +295,7 @@ const phoneEvents = {
             const used = new Set(game.teams.map(t => t[key]));
             return used.has(data[key]) && all.some(x => !used.has(x));
         };
-        if (!photo && taken('avatar', avatars)) return fail('Immagine appena presa da un\'altra squadra.');
+        if (!photo && taken('avatar', avatars)) return fail('Faccia appena presa da un\'altra squadra.');
         if (taken('sound', sounds)) return fail('Suono appena preso da un\'altra squadra.');
 
         const id = newId(4);

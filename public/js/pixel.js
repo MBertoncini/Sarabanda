@@ -389,10 +389,63 @@ export function h(tag, props = {}, ...children) {
     return el;
 }
 
+// ---- Le facce delle squadre, ritagliate: foto ovali o disegni già trasparenti
+
+const OVAL = 0.4; // mezza larghezza dell'ovale, rispetto al lato
+
+// Toglie tutto quello che sta fuori dall'ovale
+export function cutOval(ctx, size) {
+    const image = ctx.getImageData(0, 0, size, size), half = size / 2;
+    for (let i = 0; i < size * size; i++) {
+        const x = (i % size + 0.5 - half) / (size * OVAL), y = (Math.floor(i / size) + 0.5 - half) / half;
+        if (x * x + y * y > 1) image.data[i * 4 + 3] = 0;
+    }
+    ctx.putImageData(image, 0, 0);
+}
+
+// Faccia di riserva, mentre si carica quella vera o se manca
+function plainFace() {
+    const [c, ctx] = canvas(56, 56);
+    ctx.fillStyle = INK.y;
+    ctx.fillRect(0, 0, 56, 56);
+    ctx.fillStyle = INK.k;
+    for (const [x, y, w, t] of [[18, 20, 5, 9], [33, 20, 5, 9], [18, 38, 20, 3], [15, 35, 3, 3], [38, 35, 3, 3]]) ctx.fillRect(x, y, w, t);
+    cutOval(ctx, 56);
+    return c;
+}
+
+const faces = new Map();
+
+// { canvas, ready }: canvas è subito utilizzabile e diventa la faccia vera quando ready si risolve
+export function faceOf(id) {
+    if (faces.has(id)) return faces.get(id);
+    const face = { canvas: plainFace(), ready: Promise.resolve() };
+    faces.set(id, face);
+    if (id === null) return face;
+    const img = new Image();
+    img.src = '/avatar/' + encodeURIComponent(id);
+    face.ready = img.decode().then(() => {
+        const side = Math.min(img.naturalWidth, img.naturalHeight), size = Math.min(side, 256);
+        const [c, ctx] = canvas(size, size);
+        ctx.imageSmoothingEnabled = side > size;
+        ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, size, size);
+        // Angolo pieno: è una foto qualsiasi, va ritagliata
+        if (ctx.getImageData(0, size - 1, 1, 1).data[3] > 0) cutOval(ctx, size);
+        face.canvas = c;
+    }).catch(() => { faces.delete(id); });
+    return face;
+}
+
 export function avatar(id, className = 'avatar') {
-    return id === null
-        ? h('div', { className: className + ' avatar-empty' }, sprite('note', 3))
-        : h('img', { className, src: '/avatar/' + encodeURIComponent(id), alt: '' });
+    const face = faceOf(id), cv = h('canvas', { className });
+    const paint = () => {
+        cv.width = face.canvas.width;
+        cv.height = face.canvas.height;
+        cv.getContext('2d').drawImage(face.canvas, 0, 0);
+    };
+    paint();
+    face.ready.then(paint);
+    return cv;
 }
 
 // Corona per i primi tre, a parità di punti la stessa; serve almeno un punto
@@ -429,7 +482,7 @@ export function toaster(el) {
     };
 }
 
-// Riusa gli elementi già a schermo: le GIF non ripartono a ogni aggiornamento
+// Riusa gli elementi già a schermo: gli omini non ripartono a ogni aggiornamento
 export function syncList(parent, items, create, update) {
     const old = new Map([...parent.children].map(el => [el.dataset.key, el]));
     items.forEach((item, i) => {

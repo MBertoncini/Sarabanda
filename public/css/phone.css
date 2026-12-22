@@ -10,7 +10,7 @@ input { font: 26px/1 var(--text); flex: 1; width: 100%; min-width: 0; height: 52
 input::placeholder { color: var(--gray); }
 
 #photo-box { display: grid; justify-items: center; gap: 12px; padding: 8px; text-align: center; }
-#photo { touch-action: none; cursor: grab; line-height: 0; box-shadow: 0 0 0 4px var(--ink); }
+#photo { touch-action: none; cursor: grab; line-height: 0; background: var(--ink); box-shadow: 0 0 0 4px var(--ink); }
 #photo.chosen { box-shadow: 0 0 0 4px var(--paper), 0 0 0 8px var(--red); }
 #photo canvas { width: 256px; height: 256px; }
 #photo-box label { grid-template-columns: auto 1fr; align-items: center; gap: 12px; margin-top: 8px; }
@@ -53,8 +53,9 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 28px; border-radius: 
 #buzz canvas { width: 100%; display: block; }
 #play[data-look="on"] #buzz { animation: nudge .6s steps(2) infinite; }
 @keyframes nudge { 50% { transform: translateY(-6px); } }
-#other { width: min(56vw, 34dvh); }
-#other .avatar { width: 100%; aspect-ratio: 1; box-shadow: var(--outline); }
+#other { width: min(72vw, 40dvh); }
+#other .omino { width: 100%; }
+#dancer .omino { width: 208px; margin: -8px auto; }
 
 #ranking { flex: none; max-height: 27dvh; overflow-y: auto; background: var(--ink); color: var(--paper); padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); }
 #ranking li { display: flex; gap: 10px; align-items: center; padding: 4px; }

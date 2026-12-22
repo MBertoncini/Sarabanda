@@ -58,8 +58,8 @@ input:focus-visible { outline-offset: 2px; }
 :is(.btn:not(.red, .green, :disabled), .ghost-btn, #sounds button:not(.chosen)) > .mono { filter: brightness(0); }
 .btn.icon { padding: 8px 12px 12px; }
 
-.avatar { display: block; object-fit: cover; background: var(--ink); }
-.avatar-empty { display: grid; place-items: center; background: var(--blue); }
+.avatar { display: block; object-fit: contain; }
+.omino { display: block; }
 
 .logo { display: flex; align-items: center; gap: 16px; }
 .logo h1 { color: var(--yellow); text-shadow: var(--u) var(--u) 0 var(--red), calc(var(--u) * 2) calc(var(--u) * 2) 0 var(--ink); }

@@ -1,4 +1,6 @@
-// Foto di gruppo: ritaglio quadrato, pochi pixel e pochi colori, ma le facce restano riconoscibili.
+// La foto della squadra: ritaglio ovale, pochi pixel e pochi colori, ma la faccia resta riconoscibile.
+import { cutOval } from './pixel.js';
+
 export const PHOTO_SIZE = 128;
 const COLORS = 48;
 const DITHER = 10; // quanto si nota il retino tra una tinta e l'altra
@@ -8,7 +10,7 @@ const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 // Taglio mediano: divide i colori della foto in gruppi e tiene la media di ognuno
 function palette(px, count) {
     const all = [];
-    for (let i = 0; i < px.length; i += 4) all.push([px[i], px[i + 1], px[i + 2]]);
+    for (let i = 0; i < px.length; i += 4) if (px[i + 3]) all.push([px[i], px[i + 1], px[i + 2]]);
     const measure = colors => {
         let range = -1, axis = 0;
         for (let c = 0; c < 3; c++) {
@@ -32,7 +34,7 @@ function palette(px, count) {
 
 function pixelate(image) {
     const { data: px, width } = image;
-    // Un filo di contrasto e saturazione, come le GIF
+    // Un filo di contrasto e saturazione, da cartone animato
     for (let i = 0; i < px.length; i += 4) {
         const gray = 0.3 * px[i] + 0.59 * px[i + 1] + 0.11 * px[i + 2];
         for (let c = 0; c < 3; c++) px[i + c] = ((gray + (px[i + c] - gray) * 1.2) - 128) * 1.08 + 130;
@@ -90,6 +92,7 @@ export function drawPhoto(target, photo, view) {
     target.width = target.height = PHOTO_SIZE;
     const ctx = target.getContext('2d', { willReadFrequently: true });
     ctx.drawImage(src, sx, sy, s, s, 0, 0, PHOTO_SIZE, PHOTO_SIZE);
+    cutOval(ctx, PHOTO_SIZE);
     ctx.putImageData(pixelate(ctx.getImageData(0, 0, PHOTO_SIZE, PHOTO_SIZE)), 0, 0);
     return side;
 }

@@ -6,7 +6,7 @@
   "bin": "server.js",
   "scripts": {
     "start": "node server.js",
-    "gif": "node tools/gif.js",
+    "facce": "node tools/facce.js",
     "build": "npx --yes @yao-pkg/pkg . --targets node22-win-x64 --output SarabandaGame.exe"
   },
   "dependencies": {

@@ -25,7 +25,7 @@ body { min-height: 100vh; }
 .ticket .avatar { width: 64px; height: 64px; }
 .ticket b { font-weight: 400; font-size: 28px; overflow-wrap: anywhere; }
 .ticket small { display: block; font-size: 20px; color: var(--gray-dark); overflow-wrap: anywhere; }
-.offline .avatar { filter: grayscale(1) brightness(.6); }
+.offline :is(.avatar, .omino) { filter: grayscale(1) brightness(.6); }
 .ghost-btn { padding: 8px; }
 .ghost-btn:hover { background: var(--paper-dim); }
 
@@ -63,9 +63,8 @@ body { min-height: 100vh; }
 .floor { flex: none; position: relative; z-index: 1; padding: 0 calc(7vw + 12px) 20px; background: linear-gradient(var(--ink), var(--ink)) 0 calc(100% - 92px) / 100% 4px no-repeat, var(--tile-floor) 0 100% / 128px 64px repeat-x, var(--tile-floor) 0 calc(100% - 28px) / 128px 64px repeat-x; }
 #podiums { display: flex; justify-content: center; align-items: end; gap: clamp(8px, 1.4vw, 24px); }
 .podium { flex: 0 1 180px; min-width: 0; text-align: center; position: relative; }
-.podium .screen { position: relative; width: min(128px, 82%); aspect-ratio: 1; margin: 0 auto var(--u); box-shadow: var(--outline); }
-.podium .screen .avatar { width: 100%; height: 100%; }
-.podium .crown { position: absolute; z-index: 1; left: 50%; bottom: calc(100% - 12px); transform: translateX(-50%); }
+.podium .screen { position: relative; width: min(168px, 100%); aspect-ratio: 1; margin: 0 auto; }
+.podium .omino { width: 100%; height: 100%; }
 .podium .unplugged { position: absolute; inset: 0; display: grid; place-items: center; }
 .desk { background: var(--blue); box-shadow: var(--outline), inset 0 var(--u) 0 #8fd0f0, inset 0 calc(var(--u) * -2) 0 var(--blue-dark); margin: 0 var(--u); padding: 12px 6px 16px; color: var(--paper); }
 .desk .name { font-size: 24px; height: 2.2em; display: grid; place-items: center; overflow: hidden; overflow-wrap: anywhere; line-height: 1.05; }
@@ -74,7 +73,7 @@ body { min-height: 100vh; }
 .desk .adjust button { width: 44px; height: 32px; font-size: 32px; line-height: 24px; background: var(--blue-dark); }
 .desk .adjust button:hover { background: var(--ink); }
 .podium.excluded .desk { background: var(--gray); box-shadow: var(--outline), inset 0 calc(var(--u) * -2) 0 var(--gray-dark); }
-.podium.excluded .avatar { filter: grayscale(1) brightness(.5); }
+.podium.excluded .omino { filter: grayscale(1) brightness(.5); }
 .podium.booked { animation: hop .4s steps(2) infinite; }
 .podium.booked .desk { background: var(--red); box-shadow: var(--outline), inset 0 calc(var(--u) * -2) 0 var(--red-dark); }
 @keyframes hop { 50% { transform: translateY(-8px); } }
@@ -101,7 +100,7 @@ legend { font-size: 24px; color: var(--gray-dark); margin-bottom: 8px; }
 #songs li.played span { color: var(--gray); text-decoration: line-through; }
 
 #booking { width: min(720px, 94vw); text-align: center; padding: 32px; background: var(--red); color: var(--paper); box-shadow: var(--outline), inset 0 0 0 var(--u) var(--yellow), inset 0 0 0 calc(var(--u) * 2) var(--red-dark); }
-#booking .avatar { width: 192px; height: 192px; margin: 0 auto 20px; box-shadow: var(--outline); }
+#booking .omino { width: 208px; height: 208px; margin: -12px auto 8px; }
 #booking h2 { font-size: 60px; overflow-wrap: anywhere; text-shadow: var(--u) var(--u) 0 var(--ink); }
 #booking p { font-size: 30px; margin: 8px 0 16px; }
 #booking-title { font-size: 24px; line-height: .9; color: var(--yellow); text-shadow: var(--u) var(--u) 0 var(--ink); margin: 8px 0 24px; }
@@ -109,8 +108,8 @@ legend { font-size: 24px; color: var(--gray-dark); margin-bottom: 8px; }
 #booking.shown:not([open]) { display: none; }
 #booking.shown > :not(#booking-avatar, #booking-who, .btn) { flex: 0 0 100%; }
 #booking.shown > #booking-title { order: -1; min-width: 0; }
-#booking.shown .avatar { width: 112px; height: 112px; margin: 0; }
-#booking.shown #booking-who { text-align: left; max-width: calc(100% - 140px); margin-bottom: 16px; }
+#booking.shown .omino { width: 156px; height: 156px; margin: -24px 0 0; }
+#booking.shown #booking-who { text-align: left; max-width: calc(100% - 184px); margin-bottom: 16px; }
 #booking.shown #booking-avatar { margin-bottom: 16px; }
 #booking.shown h2 { font-size: 44px; }
 #booking.shown p { margin: 4px 0 0; font-size: 26px; }
@@ -158,15 +157,15 @@ legend { font-size: 24px; color: var(--gray-dark); margin-bottom: 8px; }
     .hud .btn { min-height: 44px; min-width: 44px; }
     .sign { max-width: calc(100vw - 64px); padding: 14px; margin-top: 124px; } .sign p { font-size: 22px; }
     .sign.big h2 { font-size: 80px; }
-    #podiums { gap: 8px; } .podium { flex-basis: 104px; } .podium .screen { width: 68px; }
+    #podiums { gap: 8px; } .podium { flex-basis: 104px; } .podium .screen { width: 104px; }
     .desk { padding-block: 6px 10px; } .desk .score { font-size: 20px; margin-block: 4px 6px; }
     .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 14px 12px calc(16px + env(safe-area-inset-bottom)); }
     .controls .btn, .controls #pause { width: auto; font-size: 26px; min-height: 60px; padding-inline: 8px; }
     .controls #open-songs { grid-column: 1 / -1; min-height: 48px; }
     .controls #next { grid-column: 1 / -1; font-size: 32px; min-height: 76px; }
     #booking, #booking.shown { padding: 20px 14px; }
-    #booking.shown { column-gap: 14px; } #booking.shown #booking-who { max-width: calc(100% - 96px); }
-    #booking .avatar { width: 128px; height: 128px; } #booking.shown .avatar { width: 80px; height: 80px; }
+    #booking.shown { column-gap: 14px; } #booking.shown #booking-who { max-width: calc(100% - 120px); }
+    #booking .omino { width: 156px; height: 156px; } #booking.shown .omino { width: 104px; height: 104px; margin: 0; }
     #booking h2 { font-size: 40px; } #booking.shown h2 { font-size: 32px; }
     #answers, #booking.shown #answers { display: grid; }
     #answers .btn, #booking.shown #answers .btn { font-size: 32px; min-height: 76px; }
@@ -179,4 +178,4 @@ legend { font-size: 24px; color: var(--gray-dark); margin-bottom: 8px; }
 #podiums:has(.podium:nth-child(8)) .name { font-size: 20px; height: 4.3em; }
 
 /* Dove c'è spazio, chi si prenota appare più in grande: le facce si vedono bene */
-@media (min-height: 760px) and (min-width: 601px) { #booking:not(.shown) .avatar { width: 256px; height: 256px; } }
+@media (min-height: 760px) and (min-width: 601px) { #booking:not(.shown) .omino { width: 312px; height: 312px; } }

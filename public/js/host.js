@@ -2,6 +2,7 @@ import { avatar, fitText, h, hydrateSprites, installTiles, medal, splitTitle, sp
 import { clearSongs, loadSongs, saveSongs, songFromFile } from './songs.js';
 import { Player } from './player.js';
 import { celebration } from './celebrate.js';
+import { omino } from './omino.js';
 
 const $ = id => document.getElementById(id);
 installTiles();
@@ -286,7 +287,7 @@ function openBooking(withSound) {
     if (withSound && isStage && team.sound) new Audio('/Sounds/' + encodeURIComponent(team.sound)).play().catch(console.error);
     document.querySelectorAll('dialog[open]').forEach(d => d.close());
 
-    $('booking-avatar').replaceChildren(avatar(team.avatar));
+    $('booking-avatar').replaceChildren(omino(team.avatar, 'happy'));
     $('booking-name').textContent = team.name;
     $('answers').replaceChildren(...SYSTEMS[rules.system].map((a, i) =>
         h('button', { className: `btn ${a.color}`, onclick: () => act('answer', { teamId: team.id, index: i }) },
@@ -409,8 +410,7 @@ function draw({ current, revealed, countdown, loading, playing, ready, audio }, 
     });
 
     syncList($('podiums'), game.teams, team => h('div', { className: 'podium' },
-        h('div', { className: 'screen' }, avatar(team.avatar),
-            h('div', { className: 'crown' }),
+        h('div', { className: 'screen' }, omino(team.avatar),
             h('div', { className: 'unplugged', title: 'Scollegata' }, sprite('unplugged', 6))),
         h('div', { className: 'desk' },
             h('div', { className: 'name' }, team.name),
@@ -422,11 +422,9 @@ function draw({ current, revealed, countdown, loading, playing, ready, audio }, 
         el.classList.toggle('offline', !team.connected);
         el.classList.toggle('excluded', game.excluded.includes(team.id));
         el.classList.toggle('booked', game.bookedId === team.id);
-        const crown = el.querySelector('.crown'), prize = medal(team, game.teams) ?? '';
-        if ((crown.dataset.prize ?? '') !== prize) {
-            crown.dataset.prize = prize;
-            crown.replaceChildren(...prize ? [sprite(prize, prize === 'crown-gold' ? 5 : 4)] : []);
-        }
+        const figure = el.querySelector('.omino'), dataset = figure.dataset;
+        dataset.prize = medal(team, game.teams) ?? '';
+        dataset.mood = !team.connected || game.excluded.includes(team.id) ? 'sad' : game.bookedId === team.id ? 'happy' : playing ? 'dance' : 'idle';
         el.querySelector('.unplugged').hidden = team.connected;
         setText(el.querySelector('.score'), String(team.score));
     });

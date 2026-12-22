@@ -1,6 +1,6 @@
 // Lo spettacolo per chi raggiunge un obiettivo: una stella della musica sale sul palco e si occupa
-// della squadra. Ogni scena è una funzione del tempo in secondi: per provarla basta cambiare t.
-import { h, INK } from './pixel.js';
+// dell'omino della squadra. Ogni scena è una funzione del tempo in secondi: per provarla basta cambiare t.
+import { faceOf, h, INK } from './pixel.js';
 import { buddy, fedora, guitar, limb, puppet, rect } from './singers.js';
 
 const W = 320, H = 180, FLOOR = 152;
@@ -131,7 +131,7 @@ const SHOWS = {
     // Freddie Mercury: botta e risposta col pubblico, poi incoronazione e squadra alzata come una coppa
     freddie: {
         title: name => `Freddie Mercury incorona ${name}`,
-        draw(g, t, img) {
+        draw(g, t, face) {
             sky(g, ['#1d1b4b', '#322a6b', '#5a3a86', '#94508f', '#d0707f']);
             const lift = ease(prog(t, 7.6, 8.6));
             if (lift) { g.globalAlpha = lift; rays(g, 182, 62, t, '#ffc83d'); g.globalAlpha = 1; }
@@ -157,8 +157,8 @@ const SHOWS = {
             } else pose = { legs: flex(t * .45, 12), arms: [[mix(95, -168, lift), mix(110, -184, lift)], [mix(95, 168, lift), mix(110, 184, lift)]] };
 
             const bob = singing ? beat(t) * 8 : 0;
-            const by = mix(FLOOR + 2, 88, lift);
-            const team = () => buddy(g, img, {
+            const by = mix(FLOOR + 2, 93, lift);
+            const team = () => buddy(g, face, {
                 x: mix(198, x, lift), y: by, jump: lift === 1 ? beat(t, 1.5) * 5 : bob,
                 rot: lift === 1 ? sin(t * 4) * 7 : 0, step: lift === 1 ? sin(t * 10) : 0,
                 arms: singing || lift ? [-150 - beat(t) * 20, 150 + beat(t) * 20] : [-40, 40],
@@ -166,7 +166,7 @@ const SHOWS = {
             });
             team();
             puppet(g, 'freddie', { x, y: FLOOR + 4, ...pose });
-            if (t > 5.2 && !crowned) buddyCrown(g, 198, mix(38, 76, ease(prog(t, 5.8, 6.6))));
+            if (t > 5.2 && !crowned) buddyCrown(g, 198, mix(24, 78, ease(prog(t, 5.8, 6.6))));
             if (crowned) sparkles(g, t, mix(198, x, lift), by - 40, 44);
             crowd(g, t, { clap: singing });
             confetti(g, t - 7.8);
@@ -176,7 +176,7 @@ const SHOWS = {
     // Michael Jackson: moonwalk sulle piastrelle luminose, cappello al volo, e tutti inclinati a 45 gradi
     michael: {
         title: name => `Michael Jackson insegna il moonwalk a ${name}`,
-        draw(g, t, img) {
+        draw(g, t, face) {
             sky(g, ['#171238', '#201a4e', '#2b2466', '#37307d']);
             for (let i = 0; i < 7; i++) { // palazzi
                 const x = i * 48 - 8, top = 40 + (i * 37 % 34);
@@ -204,7 +204,7 @@ const SHOWS = {
                 : spin > 0 && spin < 1 ? { legs: [[-4, -4], [4, 4]], arms: [[-40, 60], [40, -60]] }
                     : toss > 0 && t < 6.8 ? { legs: STAND, lean: 5, arms: [[-60, -40], [mix(200, 95, prog(t, 5.2, 5.45)), mix(230, 95, prog(t, 5.2, 5.45))]] }
                         : { legs: [[-6, -6], [6, 6]], arms: [[-15, -5], [15, 25]] };
-            buddy(g, img, {
+            buddy(g, face, {
                 x: bx, y: FLOOR + 6, jump: t > 5.9 && t < 6.6 ? beat(t - 5.9, 1.43) * 9 : 0, rot: lean * 38,
                 step: t > 6.8 && t < 9.6 ? sin(t * 9) : 0, sx: 1,
                 arms: t > 6.8 && t < 9.6 ? [-40 + sin(t * 6) * 30, 40 + sin(t * 6) * 30] : t > 6 && t < 6.8 ? [-150, 150] : [-30, 30],
@@ -214,12 +214,12 @@ const SHOWS = {
             puppet(g, 'michael', { x, y: FLOOR + 6, rot: lean * 38, face: abs(turn) < .2 ? .2 : turn, ...pose });
             if (toss > 0 && toss < 1) { // un secondo cappello, come nei concerti
                 g.save();
-                g.translate(floor(mix(x + 22, bx, toss)), floor(mix(78, 97, toss) - sin(toss * PI) * 46));
+                g.translate(floor(mix(x + 22, bx, toss)), floor(mix(78, 90, toss) - sin(toss * PI) * 46));
                 g.rotate(floor(toss * 16) * PI / 8);
                 fedora(g, 0, 8);
                 g.restore();
             }
-            if (toss >= 1) sparkles(g, t, bx, 92, 36, 5);
+            if (toss >= 1) sparkles(g, t, bx, 88, 40, 5);
             crowd(g, t, { color: '#0b0818' });
             confetti(g, t - 10.6, 50);
         }
@@ -228,7 +228,7 @@ const SHOWS = {
     // David Bowie: arriva dallo spazio, regala il fulmine e porta la squadra in orbita
     bowie: {
         title: name => `David Bowie porta ${name} nello spazio`,
-        draw(g, t, img) {
+        draw(g, t, face) {
             const off = ease(prog(t, 5.6, 7)); // il palco resta giù
             rect(g, '#0d0a24', 0, 0, W, H);
             for (let i = 0; i < 90; i++) {
@@ -257,8 +257,8 @@ const SHOWS = {
             const ring = { x: 160 + cos(orbit) * 98, y: 118 + sin(orbit) * 30 };
             const bx = mix(start.x, ring.x, off), by = mix(start.y, ring.y, off);
             const wear = [...t > 4.4 ? ['bolt'] : [], ...t > 6 ? ['helmet'] : []];
-            const team = () => buddy(g, img, {
-                x: bx, y: by, rot: off * sin(t * 1.7) * 22, size: 40,
+            const team = () => buddy(g, face, {
+                x: bx, y: by, rot: off * sin(t * 1.7) * 22, size: 48,
                 arms: off ? [-110 + sin(t * 3) * 25, 110 + sin(t * 3) * 25] : t < 2.6 ? [-150, 150] : [-35, 35],
                 step: off ? sin(t * 5) : 0, wear
             });
@@ -282,7 +282,7 @@ const SHOWS = {
     // Angus Young: passo dell'oca, assolo, scossa e un paio di corna
     angus: {
         title: name => `Angus Young dà la scossa a ${name}`,
-        draw(g, t, img) {
+        draw(g, t, face) {
             sky(g, ['#2a0d1a', '#46101f', '#6b1524', '#94202a']);
             const rock = t > 6;
             for (let i = 0; i < 4; i++) beam(g, 40 + i * 80, 'rgba(255, 200, 61, .13)', 50, sin(t * 2 + i * 1.6) * 50);
@@ -300,9 +300,9 @@ const SHOWS = {
             const zap = t > 4 && t < 6;
             const shake = zap ? (floor(t * 12) % 2 ? 2 : -2) : 0;
             const duck = t < 2.8 || t > 9.5;
-            buddy(g, img, {
+            buddy(g, face, {
                 x: 212 + shake, y: FLOOR + 6, jump: zap ? 10 : rock ? beat(t, 2) * 12 : 0,
-                rot: rock ? sin(t * 12.5) * 14 : 0, blink: zap && floor(t * 5) % 2 === 0,
+                rot: rock ? sin(t * 12.5) * 14 : 0, shock: zap && floor(t * 5) % 2 === 0,
                 arms: zap ? [-120, 120] : rock ? [-140, 60 + sin(t * 25) * 20] : [-35, 35],
                 step: rock ? sin(t * 12.5) : 0, wear: rock ? ['horns', 'guitar'] : t > 5 ? ['horns'] : []
             });
@@ -332,7 +332,7 @@ const SHOWS = {
     // Adriano Celentano: schiaccia la squadra come una molla, e le spuntano le gambe di gomma
     celentano: {
         title: name => `Adriano Celentano molleggia con ${name}`,
-        draw(g, t, img) {
+        draw(g, t, face) {
             rect(g, '#d98324', 0, 0, W, FLOOR);
             for (let i = 0; i < 5; i++) for (let n = 0; n < 3; n++) { // tappezzeria anni Settanta
                 const cx = i * 80 + (n % 2) * 40, cy = 14 + n * 54;
@@ -346,10 +346,10 @@ const SHOWS = {
             const near = ease(prog(t, 2.7, 3.2)) * (1 - ease(prog(t, 5, 5.8)));
             const squash = t < 4.6 ? 1 - press * .55 : rubber ? 1 + sin(t * 18) * .05 : 1 + sin(fly * PI) * .25;
             if (fly > 0 && fly < 1) sparkles(g, t, 210, 130, 30, 6, '#fbf3dd');
-            buddy(g, img, {
+            buddy(g, face, {
                 x: 210 + (rubber ? sin(t * 4.5) * 7 : 0), y: FLOOR + 6, sy: squash, sx: 1 / Math.sqrt(squash),
                 jump: sin(fly * PI) * 210, rot: rubber ? sin(t * 4.5) * 9 : fly > 0 && fly < 1 ? fly * 720 : 0,
-                leg: rubber ? 30 - (0.5 + 0.5 * sin(t * 9)) * 9 : 10, knees: rubber ? (0.5 + 0.5 * sin(t * 9)) * 16 : 0,
+                leg: rubber ? 32 - (0.5 + 0.5 * sin(t * 9)) * 9 : 14, knees: rubber ? (0.5 + 0.5 * sin(t * 9)) * 16 : 0,
                 arms: rubber ? [-50 + sin(t * 9) * 35, 50 + sin(t * 9) * 35] : fly > 0 ? [-140, 140] : [-40, 40]
             });
             const move = MOVES.celentano(t);
@@ -367,7 +367,7 @@ const SHOWS = {
     // Raffaella Carrà: scende le scale, regala il caschetto e via di colpo di testa
     carra: {
         title: name => `Raffaella Carrà pettina ${name}`,
-        draw(g, t, img) {
+        draw(g, t, face) {
             sky(g, ['#3b1550', '#5a1d6b', '#842a7d', '#b03c86']);
             for (let i = 0; i < 9; i++) for (let y = 0; y < 60 - abs(4 - i) * 9; y += 6) // tende di paillettes
                 rect(g, (floor(t * 5) + i + y / 6) % 4 ? '#d85a9c' : '#ffd6ec', i * 37 + 10 + sin(t * 2 + y / 9) * 2, y, 3, 4);
@@ -384,7 +384,7 @@ const SHOWS = {
             const comb = t > 3.6 && t < 5.4, wig = t > 5.4, dance = t > 6.2;
             beam(g, x + near * 34, 'rgba(255, 246, 200, .18)', 60);
             beam(g, 214, 'rgba(255, 246, 200, .18)', 60);
-            buddy(g, img, {
+            buddy(g, face, {
                 x: 214, y: FLOOR + 6, rot: dance ? flip(t) * .8 : 0, jump: dance ? 0 : wig ? beat(t, 2) * 8 : 0,
                 arms: dance ? [-140 + sin(t * 5) * 14, 140 + sin(t * 5) * 14] : [-35, 35], wear: wig ? ['wig'] : []
             });
@@ -408,7 +408,7 @@ const SHOWS = {
 
 // Tutti sul palco: ognuno con la sua mossa, la squadra al centro sul piedistallo
 const CAST = [['freddie', 24, 0], ['carra', 60, 8], ['michael', 98, 0], ['angus', 222, 0], ['bowie', 260, 8], ['celentano', 296, 0]];
-function encore(g, t, img) {
+function encore(g, t, face) {
     sky(g, ['#1d1b4b', '#322a6b', '#4a3486', '#6b3f94']);
     rays(g, 160, 84, t, 'rgba(255, 200, 61, .5)');
     boards(g);
@@ -423,7 +423,7 @@ function encore(g, t, img) {
     const rise = ease(prog(t, .8, 1.8));
     const top = mix(FLOOR + 80, FLOOR - 20, rise);
     for (const [w, y, color] of [[64, 0, '#ffc83d'], [60, 4, '#d8343f'], [74, 16, '#ffc83d'], [70, 20, '#d8343f']]) rect(g, color, 160 - w / 2, top + y, w, 40);
-    buddy(g, img, { x: 160, y: top, size: 56, jump: beat(t, 1.5) * 7, rot: sin(t * 4.7) * 6, arms: [-150 - sin(t * 9) * 15, 150 + sin(t * 9) * 15], wear: ['cape', 'crown'] });
+    buddy(g, face, { x: 160, y: top, size: 72, jump: beat(t, 1.5) * 7, rot: sin(t * 4.7) * 6, arms: [-150 - sin(t * 9) * 15, 150 + sin(t * 9) * 15], wear: ['cape', 'crown'] });
     cast(true);
     sparkles(g, t, 160, 80, 70, 10);
     crowd(g, t, { clap: true });
@@ -445,10 +445,10 @@ function burst(g, x, y, k) { // lampo di stelle quando il fulmine è finito
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 
 // Un fotogramma qualsiasi, comodo anche per provare le scene
-export function drawFrame(g, show, t, image) {
+export function drawFrame(g, show, t, face) {
     g.imageSmoothingEnabled = false;
-    if (show === 'encore') encore(g, t, image);
-    else SHOWS[show].draw(g, t, image);
+    if (show === 'encore') encore(g, t, face);
+    else SHOWS[show].draw(g, t, face);
 }
 
 export function celebration(root) {
@@ -464,10 +464,7 @@ export function celebration(root) {
 
     function start({ name, avatar, points, show, encore: again, delay = 0 }, onstart) {
         stop();
-        const image = new Image();
-        let ready = false;
-        image.onload = () => { ready = true; };
-        if (avatar !== null) image.src = '/avatar/' + encodeURIComponent(avatar);
+        const face = faceOf(avatar);
 
         timer = setTimeout(() => {
             const cv = h('canvas', { width: W, height: H });
@@ -489,7 +486,7 @@ export function celebration(root) {
                 const scene = t < SCENE ? show : 'encore';
                 if (scene !== current) { current = scene; caption.textContent = `Tutti sul palco per ${name}!`; }
                 const local = t < SCENE ? t : t - SCENE;
-                drawFrame(g, scene, still.matches ? 9.2 : local, ready ? image : null);
+                drawFrame(g, scene, still.matches ? 9.2 : local, face.canvas);
             };
             frame = requestAnimationFrame(loop);
         }, delay);

@@ -6,7 +6,7 @@ Funziona sulla rete di casa, anche senza internet: basta che PC e telefoni siano
 
 ## Avvio
 
-**Con l'eseguibile (Windows):** doppio click su `SarabandaGame.exe`. Le cartelle `public`, `GIF`, `Sounds` e `Hint` devono stare accanto al file.
+**Con l'eseguibile (Windows):** doppio click su `SarabandaGame.exe`. Le cartelle `public`, `Facce`, `Sounds` e `Hint` devono stare accanto al file.
 
 **Con Node.js 18 o successivo:**
 
@@ -26,7 +26,7 @@ Il codice vale finché il server resta acceso. Non mostrarlo alle squadre: chi l
 ## Come si gioca
 
 1. Trascina le canzoni nella pagina. Restano salvate nel browser anche se la ricarichi. Il nome del file è il titolo da indovinare.
-2. Le squadre si iscrivono dal telefono: nome, suono e una foto di gruppo (o una delle immagini pronte).
+2. Le squadre si iscrivono dal telefono: nome, suono e una faccia, la loro in foto o una delle facce buffe pronte. La faccia diventa un omino con braccia e gambe.
 3. Premi **Si comincia**, poi **Nuova canzone**. Dopo il conto alla rovescia parte la musica e si accendono i buzzer.
 4. Quando una squadra si prenota la musica si ferma e tu giudichi la risposta.
    - Giusto: il titolo viene svelato.
@@ -54,13 +54,13 @@ I punti si correggono a mano con `-` e `+` sotto ogni squadra.
 
 La squadra rientra da sola, con i suoi punti. Per rientrare da un altro telefono, si sceglie la squadra nella pagina di iscrizione e il giudice conferma.
 
-### La foto di gruppo
+### La foto
 
-Si scatta dal telefono o si prende dalla galleria, si inquadra trascinandola e diventa pixel art. La riduzione avviene sul telefono: al PC arriva solo l'immagine da 128x128 pixel, tenuta in memoria e mai salvata su disco. Sparisce a fine partita.
+Si scatta dal telefono o si prende dalla galleria, poi si trascina e si ingrandisce finché la faccia riempie l'ovale: tutto il resto viene ritagliato. La riduzione in pixel art avviene sul telefono: al PC arriva solo l'immagine da 128x128 pixel, tenuta in memoria e mai salvata su disco. Sparisce a fine partita.
 
 ## Personalizzare
 
-- **Immagini:** metti GIF, PNG, JPG o WebP in `GIF/`, poi lancia `npm run gif`. Crea in `GIF/pixel/` versioni in pixel art da pochi KB (serve [ffmpeg](https://ffmpeg.org)). Senza questo passaggio il gioco usa gli originali, che possono essere molto pesanti per i telefoni. Con `npm run gif -- --tutte` le rigenera tutte.
+- **Facce:** metti PNG, JPG, WebP o GIF in `Facce/`; il nome del file è il nome della faccia. Le foto vengono ritagliate a ovale, i PNG trasparenti restano come sono; delle GIF si usa solo il primo fotogramma. Le facce di serie sono disegnate in `tools/facce.js` e si rigenerano con `npm run facce`.
 - **Suoni:** MP3, WAV, OGG o M4A in `Sounds/`.
 - **Nomi suggeriti:** `Hint/nomi_squadre.txt` e `Hint/nomi_membri.txt`, separati da virgole. I nomi delle squadre possono avere al massimo 24 caratteri.
 - **Grafica:** gli sprite sono disegnati a caratteri in `public/js/pixel.js`, i cantanti in `public/js/singers.js`, le loro scene in `public/js/celebrate.js`.
@@ -72,8 +72,9 @@ server.js            stato della partita e regole dei buzzer
 public/index.html    console del giudice   (js/host.js, js/player.js, js/songs.js)
 public/mobile.html   telefono              (js/phone.js, js/photo.js)
 public/js/celebrate.js, singers.js   spettacolo di chi raggiunge un obiettivo
+public/js/omino.js   l'omino animato di ogni squadra
 public/js/pixel.js   sprite, sfondi e aiuti condivisi
-tools/gif.js         crea le immagini leggere
+tools/facce.js       disegna le facce buffe
 ```
 
 ## Rigenerare l'eseguibile

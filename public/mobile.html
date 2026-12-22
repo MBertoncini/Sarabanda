@@ -29,20 +29,21 @@
 
         <section class="panel">
             <h2>La vostra faccia</h2>
+            <div id="dancer"></div>
             <div id="photo-box" hidden>
                 <button type="button" id="photo" aria-label="Usa la foto"><canvas width="128" height="128"></canvas></button>
                 <div>
-                    <p>Trascinate la foto per inquadrarvi</p>
-                    <label>Zoom<input type="range" id="zoom" min="1" max="4" step="0.05" value="1"></label>
+                    <p>Trascinate e ingrandite: la faccia deve riempire l'ovale</p>
+                    <label>Zoom<input type="range" id="zoom" min="1" max="6" step="0.05" value="1"></label>
                 </div>
             </div>
             <div class="photo-buttons">
-                <button type="button" class="btn yellow" id="shoot"><i data-sprite="camera"></i><span>Foto di gruppo</span></button>
+                <button type="button" class="btn yellow" id="shoot"><i data-sprite="camera"></i><span>Fate una foto</span></button>
                 <button type="button" class="btn" id="gallery">Galleria</button>
             </div>
             <input type="file" id="camera-file" accept="image/*" capture="user" hidden>
             <input type="file" id="gallery-file" accept="image/*" hidden>
-            <p>Oppure una celebrità:</p>
+            <p>Oppure una faccia buffa:</p>
             <div id="avatars"></div>
         </section>
         <section class="panel"><h2>Il vostro verso</h2><div id="sounds"></div></section>

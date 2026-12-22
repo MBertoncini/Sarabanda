@@ -187,9 +187,10 @@ const sheet = () => {
 };
 const layer = sheet(), shadow = sheet(), inked = sheet();
 
-export function stamp(g, { x, y, rot = 0, sx = 1, sy = 1, pivot = 0 }, paint) {
+export function stamp(g, { x, y, rot = 0, sx = 1, sy = 1 }, paint) {
     layer.clearRect(0, 0, SIZE, SIZE);
     layer.save();
+    layer.imageSmoothingEnabled = false;
     layer.translate(OX, OY);
     paint(layer);
     layer.restore();
@@ -203,10 +204,10 @@ export function stamp(g, { x, y, rot = 0, sx = 1, sy = 1, pivot = 0 }, paint) {
     inked.drawImage(layer.canvas, 0, 0);
     g.save();
     g.imageSmoothingEnabled = false;
-    g.translate(Math.round(x), Math.round(y) - pivot);
+    g.translate(Math.round(x), Math.round(y));
     g.rotate(rot * Math.PI / 180);
     g.scale(sx, sy);
-    g.drawImage(inked.canvas, -OX, -OY + pivot);
+    g.drawImage(inked.canvas, -OX, -OY);
     g.restore();
 }
 
@@ -304,81 +305,110 @@ export function puppet(g, name, { x, y, face = 1, rot = 0, lean = 0, jump = 0, t
     });
 }
 
-// ---- La squadra: il suo riquadro, con braccine, gambette e quello che le stelle le mettono addosso
+// ---- La squadra: una faccia con braccia e gambe, più quello che le stelle le mettono addosso
 
-export const BOX = 44;
+export const FACE = 56; // lato della faccia; l'ovale è largo circa 45
 
-export function buddy(g, image, { x, y, rot = 0, sx = 1, sy = 1, jump = 0, size = BOX, leg = 10, step = 0, knees = 0, arms = [-40, 40], wear = [], blink = false }) {
-    stamp(g, { x, y: y - jump, rot, sx, sy, pivot: 0 }, c => {
-        const half = size / 2, bottom = -leg - 2, top = bottom - size;
+// La faccia alla misura richiesta, con i bordi netti
+const fitted = new WeakMap();
+export function fitFace(face, size) {
+    const known = fitted.get(face)?.[size];
+    if (known) return known;
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    const g = c.getContext('2d');
+    g.imageSmoothingEnabled = face.width > size;
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(face, 0, 0, size, size);
+    const image = g.getImageData(0, 0, size, size);
+    for (let i = 3; i < image.data.length; i += 4) image.data[i] = image.data[i] > 127 ? 255 : 0;
+    g.putImageData(image, 0, 0);
+    fitted.set(face, { ...fitted.get(face), [size]: c });
+    return c;
+}
+
+// Gambette e braccine, disegnate dietro alla faccia. Il punto (0, 0) è a terra, in mezzo ai piedi.
+export function limbs(c, { size = FACE, leg = 14, step = 0, knees = 0, arms = [-40, 40] }) {
+    const hip = -leg - 2, inside = 6; // le gambe partono da dentro la faccia
+    for (const side of [-1, 1]) {
+        // gambe di gomma: knees le piega verso l'esterno o l'interno
+        const lift = Math.max(0, step * side) * 6, foot = -lift - 3;
+        const x = side * size * .17, kx = x + side * knees, ky = (hip + foot) / 2;
+        const line = (x0, y0, x1, y1) => { for (let i = 0; i <= 12; i++) rect(c, '#3f7fd6', x0 + (x1 - x0) * i / 12 - 2, y0 + (y1 - y0) * i / 12 - 2, 5, 5); };
+        line(x, hip - inside, kx, ky);
+        line(kx, ky, x, foot);
+        rect(c, '#d8343f', x - (side < 0 ? 7 : 3), foot, 10, 5);
+        rect(c, '#fbf3dd', x - (side < 0 ? 7 : 3), foot + 4, 10, 1);
+    }
+    [-1, 1].forEach((side, i) => {
+        const [hx, hy] = limb(c, side * size * .38, hip - size * .4, arms[i], size * .4, 5, 4, '#ffc83d');
+        rect(c, '#fbf3dd', hx - 4, hy - 3, 8, 7); // guantoni da cartone animato
+        rect(c, '#fbf3dd', hx - 3, hy - 4, 6, 9);
+        rect(c, '#c9b9a0', hx - 1, hy + 1, 1, 3);
+        rect(c, '#c9b9a0', hx + 1, hy + 1, 1, 3);
+    });
+}
+
+export function buddy(g, face, { x, y, rot = 0, sx = 1, sy = 1, jump = 0, size = FACE, leg = 14, step = 0, knees = 0, arms = [-40, 40], wear = [], shock = false }) {
+    stamp(g, { x, y: y - jump, rot, sx, sy }, c => {
+        const half = Math.round(size * .41), bottom = -leg - 2, top = bottom - size;
         const has = item => wear.includes(item);
 
         if (has('cape')) {
-            for (let i = 0; i < size + 4; i++) rect(c, i % 9 < 2 ? '#8c1c3a' : '#d8343f', -half - 4 - i / 7, top + 6 + i, size + 8 + Math.round(i / 3.5));
-            rect(c, '#fbf3dd', -half - 11, bottom + 7, size + 22, 4);
+            for (let i = 0; i < size - 8; i++) rect(c, i % 9 < 2 ? '#8c1c3a' : '#d8343f', -half - 4 - i / 6, top + 16 + i, half * 2 + 8 + Math.round(i / 3));
+            rect(c, '#fbf3dd', -half - 13, bottom + 7, half * 2 + 26, 4);
         }
-        for (const side of [-1, 1]) {
-            // gambe di gomma: knees le piega verso l'esterno o l'interno
-            const lift = Math.max(0, step * side) * 5, segment = (leg - lift) / 2;
-            const kx = side * (9 + knees), ky = bottom + segment;
-            const line = (x0, y0, x1, y1) => { for (let i = 0; i <= 8; i++) rect(c, '#3f7fd6', x0 + (x1 - x0) * i / 8 - 2, y0 + (y1 - y0) * i / 8 - 2, 4, 4); };
-            line(side * 9, bottom, kx, ky);
-            line(kx, ky, side * 9, bottom + segment * 2);
-            rect(c, '#d8343f', side * 9 - 4, bottom + segment * 2, 8, 4);
-        }
-        [-1, 1].forEach((side, i) => {
-            const [hx, hy] = limb(c, side * half, top + size * .6, arms[i], 13, 4, 4, '#ffc83d');
-            rect(c, '#fbf3dd', hx - 3, hy - 3, 6, 6);
-        });
+        limbs(c, { size, leg, step, knees, arms });
         if (has('wig')) {
-            rect(c, '#e8b83e', -half - 7, top + 2, size + 14, size - 6);
-            rect(c, '#ffe07a', -half - 5, top + 4, 5, size - 10);
-            rect(c, '#ffe07a', half, top + 4, 5, size - 10);
+            for (let i = 0; i < size - 12; i++) { // più stretto in cima e in fondo
+                const inset = Math.max(0, 6 - i, i - size + 16);
+                rect(c, '#e8b83e', -half - 7 + inset, top + 4 + i, (half + 7 - inset) * 2);
+            }
+            rect(c, '#ffe07a', -half - 5, top + 8, 5, size - 17);
+            rect(c, '#ffe07a', half, top + 8, 5, size - 17);
         }
-        rect(c, '#d98324', -half - 2, top - 2, size + 4, size + 4);
-        rect(c, '#ffc83d', -half - 2, top - 2, size + 3, size + 3);
-        rect(c, '#23427f', -half, top, size, size);
-        c.imageSmoothingEnabled = false;
-        if (image) c.drawImage(image, -half, top, size, size);
-        else c.drawImage(spriteCanvas('note'), -11, top + half - 11, 22, 22);
-        if (blink) {
+        c.drawImage(fitFace(face, size), -size / 2, top);
+        if (shock) { // solo sui pixel già disegnati
             c.save();
-            c.globalCompositeOperation = 'difference';
-            rect(c, '#8fd0f0', -half, top, size, size);
+            c.globalCompositeOperation = 'source-atop';
+            rect(c, 'rgba(143, 208, 240, .7)', -SIZE / 2, -SIZE, SIZE, SIZE * 2);
             c.restore();
         }
         if (has('bolt')) {
-            for (const [color, w] of [['#fbf3dd', 11], ['#3f7fd6', 9], ['#d8343f', 6]]) {
-                const p = [[.72, .06], [.42, .5], [.62, .5], [.34, .94]];
+            for (const [color, w] of [['#3f7fd6', 9], ['#d8343f', 6]]) {
+                const p = [[.7, .16], [.5, .5], [.66, .5], [.46, .88]];
                 for (let n = 0; n < 3; n++) for (let i = 0; i <= 16; i++) {
-                    rect(c, color, -half + size * (p[n][0] + (p[n + 1][0] - p[n][0]) * i / 16) - w / 2, top + size * (p[n][1] + (p[n + 1][1] - p[n][1]) * i / 16) - w / 2, w, w > 6 ? w - 2 : w);
+                    rect(c, color, -size / 2 + size * (p[n][0] + (p[n + 1][0] - p[n][0]) * i / 16) - w / 2, top + size * (p[n][1] + (p[n + 1][1] - p[n][1]) * i / 16) - w / 2, w, w > 6 ? w - 2 : w);
                 }
             }
         }
-        if (has('ermine') || has('cape')) for (let i = 0; i < 7; i++) {
-            rect(c, '#fbf3dd', -half - 5 + i * (size + 4) / 7, bottom - 4, 9, 7);
-            rect(c, '#1c1426', -half - 1 + i * (size + 4) / 7, bottom - 2, 2, 3);
+        if (has('cape')) for (let i = 0; i < 6; i++) { // collo di ermellino
+            const dx = -half - 1 + i * (half * 2 + 2) / 6, dy = bottom - 11 + 7 * Math.sin((i + .5) / 6 * Math.PI);
+            rect(c, '#fbf3dd', dx, dy, 10, 7);
+            rect(c, '#1c1426', dx + 4, dy + 2, 2, 3);
         }
-        if (has('wig')) {
-            rect(c, '#ffe07a', -half + 2, top - 9, size - 4, 4);
-            rect(c, '#ffe07a', -half - 4, top - 6, size + 8, 15);
-            rect(c, '#fff6c8', -half + 6, top - 6, size - 18, 3);
-            for (let i = 0; i < size / 4; i++) rect(c, i % 2 ? '#e8b83e' : '#ffe07a', -half + i * 4, top + 9, 4, i % 2 ? 1 : 3);
+        if (has('wig')) { // il caschetto
+            for (let i = 0; i < 18; i++) {
+                const inset = [13, 9, 7, 5, 4, 3, 2, 1, 1][i] ?? 0;
+                rect(c, '#ffe07a', -half - 4 + inset, top - 5 + i, (half + 4 - inset) * 2);
+            }
+            rect(c, '#fff6c8', -half + 7, top - 2, half * 2 - 20, 3);
+            for (let i = 0; i < half / 2; i++) rect(c, i % 2 ? '#e8b83e' : '#ffe07a', -half + i * 4, top + 13, 4, i % 2 ? 1 : 3);
         }
-        if (has('horns')) for (const side of [-1, 1]) for (let i = 0; i < 12; i++) {
-            const w = Math.round(8 - i * .6);
-            rect(c, i > 8 ? '#ff7a6b' : '#d8343f', side * (half - 9 + Math.round(4 * Math.sin(i / 4))) - w / 2, top - 3 - i, w);
+        if (has('horns')) for (const side of [-1, 1]) for (let i = 0; i < 14; i++) {
+            const w = Math.round(9 - i * .6);
+            rect(c, i > 9 ? '#ff7a6b' : '#d8343f', side * (half - 10 + Math.round(4 * Math.sin(i / 4))) - w / 2, top + 8 - i, w);
         }
-        if (has('hat')) fedora(c, 0, top + 1);
-        if (has('crown')) c.drawImage(spriteCanvas('crown-gold'), -18, top - 22, 36, 24);
+        if (has('hat')) fedora(c, 0, top + 10);
+        for (const crown of wear.filter(w => w.startsWith('crown'))) c.drawImage(spriteCanvas(crown), -18, top - 13, 36, 24);
         if (has('helmet')) {
-            const r = half + 13, cy = top + half - 1;
+            const r = size / 2 + 7, cy = top + size / 2;
             c.fillStyle = 'rgba(143, 208, 240, .22)';
             for (let yy = -r; yy <= r; yy++) { const w = Math.round(Math.sqrt(r * r - yy * yy)); c.fillRect(-w, cy + yy, w * 2, 1); }
             for (let a = 0; a < 360; a += 3) rect(c, a % 90 < 60 ? '#fbf3dd' : '#c9b9a0', Math.cos(rad(a)) * r - 1.5, cy + Math.sin(rad(a)) * r - 1.5, 3, 3);
             for (let a = 195; a < 245; a += 4) rect(c, '#ffffff', Math.cos(rad(a)) * (r - 7) - 1, cy + Math.sin(rad(a)) * (r - 7) - 1, 3, 3);
         }
-        if (has('guitar')) guitar(c, 4, bottom - 8, .9);
+        if (has('guitar')) guitar(c, 4, bottom - 4, .9);
     });
 }
 
