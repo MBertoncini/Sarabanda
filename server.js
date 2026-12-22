@@ -22,7 +22,7 @@ const DIR = {
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server, {
-    maxHttpBufferSize: 2e5, // la foto di una squadra pesa qualche decina di KB
+    maxHttpBufferSize: 4e6, // la scaletta di chi ha migliaia di canzoni; le foto hanno un limite loro
     // Accetta solo le pagine servite da questo server
     allowRequest: (req, done) => {
         const origin = req.headers.origin;
@@ -123,12 +123,18 @@ function localAddresses() {
 
 const joinUrl = address => `http://${address}:${PORT}/mobile.html`;
 
-app.get('/api/join', (req, res) => {
-    res.json(localAddresses().map(({ name, address }) => {
-        const { modules } = QRCode.create(joinUrl(address), { errorCorrectionLevel: 'M' });
-        return { name, url: joinUrl(address), size: modules.size, bits: Array.from(modules.data, Number).join('') };
-    }));
-});
+const judgeUrl = address => `http://${address}:${PORT}/?k=${JUDGE_KEY}`;
+
+// Un QR per ogni rete del PC
+function links(toUrl) {
+    return localAddresses().map(({ name, address }) => {
+        const url = toUrl(address);
+        const { modules } = QRCode.create(url, { errorCorrectionLevel: 'M' });
+        return { name, url, size: modules.size, bits: Array.from(modules.data, Number).join('') };
+    });
+}
+
+app.get('/api/join', (req, res) => res.json(links(joinUrl)));
 
 // ---------------------------------------------------------------- stato del gioco
 
@@ -141,8 +147,22 @@ const newId = (bytes = 8) => crypto.randomBytes(bytes).toString('hex');
 //        open     musica in corso, ci si può prenotare
 //        booked   una squadra sta rispondendo
 //        revealed titolo svelato, buzzer spenti
-const freshGame = () => ({ active: false, phase: 'idle', bookedId: null, excluded: new Set(), title: null, teams: [] });
+// reached: obiettivi già raggiunti, punti -> id della squadra arrivata per prima
+const freshGame = () => ({ active: false, phase: 'idle', bookedId: null, excluded: new Set(), title: null, teams: [], reached: new Map() });
 let game = freshGame();
+
+// Le regole sopravvivono alla fine della partita. Finché sono null valgono quelle salvate sul PC.
+let rules = null;
+
+function cleanRules(data) {
+    const goals = (Array.isArray(data.goals) ? data.goals : []).filter(n => Number.isInteger(n) && n > 0 && n <= 999);
+    return {
+        system: data.system === 'full' ? 'full' : 'classic',
+        timer: Boolean(data.timer),
+        retry: Boolean(data.retry),
+        goals: [...new Set(goals)].sort((a, b) => a - b).slice(0, 10)
+    };
+}
 
 function publicState() {
     return {
@@ -151,6 +171,8 @@ function publicState() {
         bookedId: game.bookedId,
         excluded: [...game.excluded],
         title: game.title,
+        rules,
+        reached: [...game.reached.keys()],
         teams: game.teams.map(({ id, name, members, avatar, sound, score, socketId }) =>
             ({ id, name, members, avatar, sound, score, connected: socketId !== null }))
     };
@@ -193,6 +215,62 @@ function removeTeam(id) {
     }
     broadcast();
 }
+
+// ---------------------------------------------------------------- obiettivi
+
+const SHOWS = ['freddie', 'michael', 'bowie', 'angus', 'celentano', 'carra'];
+let showBag = [];
+
+// Dopo ogni punto guadagnato: chi arriva per primo a un obiettivo si prende lo spettacolo
+function checkGoals(team, delay) {
+    const fresh = (rules?.goals ?? []).filter(g => team.score >= g && !game.reached.has(g));
+    if (!fresh.length) return;
+    fresh.forEach(g => game.reached.set(g, team.id));
+    if (!showBag.length) showBag = shuffle(SHOWS); // niente repliche finché non sono passati tutti
+    const points = fresh.at(-1);
+    io.emit('celebrate', {
+        name: team.name, avatar: team.avatar, points, delay,
+        show: showBag.pop(), encore: points === rules.goals.at(-1)
+    });
+}
+
+// ---------------------------------------------------------------- palco
+
+// Un solo giudice alla volta ha le canzoni e fa suonare la musica: il palco, di solito il PC.
+// Gli altri giudici sono telecomandi: vedono quello che pubblica il palco e gli mandano i comandi.
+const noStage = () => ({ id: null, client: null, info: null, songs: [] });
+let stage = noStage();
+
+const broadcastStage = () => io.to('judge').emit('stage', { id: stage.id, info: stage.info });
+const broadcastSongs = () => io.to('judge').emit('songs', stage.songs);
+
+function takeStage(socket) {
+    stage = { ...noStage(), id: socket.id, client: socket.handshake.auth.client };
+    broadcastStage();
+}
+
+const stageEvents = {
+    take_stage(socket) {
+        if (!stage.id) takeStage(socket);
+    },
+    stage_info(socket, data) {
+        if (socket.id !== stage.id) return;
+        stage.info = data;
+        broadcastStage();
+    },
+    stage_songs(socket, data) {
+        if (socket.id !== stage.id || !Array.isArray(data.songs)) return;
+        stage.songs = data.songs;
+        broadcastSongs();
+    },
+    stage_say(socket, data) {
+        if (socket.id === stage.id) socket.to('judge').emit('say', { message: cleanText(data.message, 200) });
+    },
+    command(socket, data) {
+        if (stage.id) io.to(stage.id).emit('command', data);
+        else socket.emit('say', { message: 'Il PC con la musica non è collegato.' });
+    }
+};
 
 // ---------------------------------------------------------------- telefoni
 
@@ -269,6 +347,7 @@ const judgeEvents = {
         game.bookedId = null;
         game.title = null;
         game.excluded.clear();
+        io.emit('celebrate_end');
     },
     open() {
         if (game.phase === 'idle') game.phase = 'open';
@@ -287,10 +366,30 @@ const judgeEvents = {
         if (data.exclude) game.excluded.add(team.id);
         game.bookedId = null;
         game.phase = game.title ? 'revealed' : 'idle';
+        checkGoals(team, 3000); // prima si legge il titolo
     },
     adjust(data) {
         const team = findTeam(data.teamId);
-        if (team && Number.isInteger(data.delta)) team.score += data.delta;
+        if (!team || !Number.isInteger(data.delta)) return;
+        team.score += data.delta;
+        // Punto dato per errore e tolto: l'obiettivo torna in palio
+        for (const [goal, id] of game.reached) {
+            if (id === team.id && data.delta < 0 && team.score < goal) game.reached.delete(goal);
+        }
+        checkGoals(team, 0);
+    },
+    rules(data) {
+        rules = cleanRules(data);
+        for (const goal of game.reached.keys()) if (!rules.goals.includes(goal)) game.reached.delete(goal);
+        // Un obiettivo aggiunto a partita iniziata e già superato non è più in palio
+        const leader = [...game.teams].sort((a, b) => b.score - a.score)[0];
+        for (const goal of rules.goals) if (leader?.score >= goal && !game.reached.has(goal)) game.reached.set(goal, leader.id);
+    },
+    celebrate_end() {
+        io.emit('celebrate_end');
+    },
+    judge_links() {
+        return links(judgeUrl);
     },
     remove(data) {
         removeTeam(data.teamId);
@@ -298,6 +397,7 @@ const judgeEvents = {
     claim_reply(data) {
         const socket = io.sockets.sockets.get(data.socketId);
         const team = socket && findTeam(socket.data.claim);
+        io.to('judge').emit('claim_done', { socketId: data.socketId });
         if (!socket) return;
         socket.data.claim = null;
         if (!data.ok || !team || team.socketId) {
@@ -309,25 +409,28 @@ const judgeEvents = {
     reset() {
         game = freshGame();
         for (const s of io.sockets.sockets.values()) s.data.teamId = null;
+        io.emit('celebrate_end');
         io.emit('left', { message: 'Partita finita. Grazie per aver giocato!' });
     }
 };
 
+const isLocal = socket => /^(::1|127\.|::ffff:127\.)/.test(socket.handshake.address);
+
 function isJudge(socket) {
     const { role, key } = socket.handshake.auth || {};
-    if (role !== 'judge') return false;
-    return /^(::1|127\.|::ffff:127\.)/.test(socket.handshake.address) || key === JUDGE_KEY;
+    return role === 'judge' && (isLocal(socket) || key === JUDGE_KEY);
 }
 
 // Un messaggio malformato non deve mai far cadere il server
 function listen(socket, event, handler) {
     socket.on(event, (data, ack) => {
+        let result;
         try {
-            handler(data && typeof data === 'object' ? data : {});
+            result = handler(data && typeof data === 'object' ? data : {});
         } catch (err) {
             console.error(`Errore gestendo "${event}":`, err);
         }
-        if (typeof ack === 'function') ack(publicState());
+        if (typeof ack === 'function') ack(result ?? publicState());
     });
 }
 
@@ -335,8 +438,17 @@ io.on('connection', socket => {
     if (isJudge(socket)) {
         socket.join('judge');
         for (const [event, handler] of Object.entries(judgeEvents)) {
-            listen(socket, event, data => { handler(data); broadcast(); });
+            listen(socket, event, data => { const result = handler(data); broadcast(); return result; });
         }
+        for (const [event, handler] of Object.entries(stageEvents)) {
+            listen(socket, event, data => handler(socket, data));
+        }
+        // Il PC sale sul palco da solo se è libero; chi c'era già lo riprende quando torna la rete
+        const { client, stage: wasStage } = socket.handshake.auth;
+        if (stage.id ? client && client === stage.client : isLocal(socket) || wasStage) takeStage(socket);
+        socket.emit('stage', { id: stage.id, info: stage.info });
+        socket.emit('songs', stage.songs);
+        if (!isLocal(socket)) socket.to('judge').emit('judge_joined');
     } else if (socket.handshake.auth?.role === 'judge') {
         socket.emit('not_judge');
     } else {
@@ -347,6 +459,11 @@ io.on('connection', socket => {
     socket.emit('state', publicState());
 
     socket.on('disconnect', () => {
+        if (socket.id === stage.id) {
+            stage = noStage();
+            broadcastStage();
+            broadcastSongs();
+        }
         const team = findTeam(socket.data.teamId);
         if (team && team.socketId === socket.id) {
             team.socketId = null;
@@ -372,7 +489,7 @@ server.listen(PORT, async () => {
     console.log('\n--- SARABANDA ---\n');
     console.log(`Giudice, su questo PC:       http://localhost:${PORT}`);
     if (!first) return console.log('\nNessuna rete trovata: collega il PC al WiFi e riavvia.');
-    console.log(`Giudice, da un altro device: http://${first.address}:${PORT}/?k=${JUDGE_KEY}`);
+    console.log(`Giudice, da un altro device: ${judgeUrl(first.address)}`);
     console.log(`Squadre, dal telefono:       ${joinUrl(first.address)}\n`);
     console.log(await QRCode.toString(joinUrl(first.address), { type: 'terminal', small: true }));
 });

@@ -47,7 +47,7 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 28px; border-radius: 
 #my-score { font: 28px/1 var(--title); color: var(--yellow); }
 
 .arena { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding: 16px; text-align: center; }
-.arena h2 { font-size: clamp(36px, 12vw, 60px); overflow-wrap: anywhere; }
+.arena h2 { font-size: clamp(36px, 12vw, 60px); overflow-wrap: anywhere; white-space: pre-line; }
 .arena p { font-size: 26px; min-height: 1.1em; }
 #buzz { width: min(82vw, 46dvh); -webkit-tap-highlight-color: transparent; touch-action: none; }
 #buzz canvas { width: 100%; display: block; }
@@ -58,6 +58,7 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 28px; border-radius: 
 
 #ranking { flex: none; max-height: 27dvh; overflow-y: auto; background: var(--ink); color: var(--paper); padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); }
 #ranking li { display: flex; gap: 10px; align-items: center; padding: 4px; }
+#ranking span:first-of-type { flex: none; width: 24px; text-align: center; }
 #ranking .avatar { width: 32px; height: 32px; }
 #ranking span:nth-of-type(2) { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #ranking .me-row { background: var(--yellow); color: var(--ink); }

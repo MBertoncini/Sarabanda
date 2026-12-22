@@ -1,7 +1,7 @@
 // Tutta la grafica del gioco è disegnata qui, un carattere per pixel.
 // Per ritoccare uno sprite basta modificare le sue righe.
 
-const INK = {
+export const INK = {
     '.': null,
     k: '#1c1426', // inchiostro
     w: '#fbf3dd', // carta
@@ -196,6 +196,19 @@ kwk.....kwk
 .kwkkkkkwk.
 kwk.....kwk
 kk.......kk`,
+    phone: `
+kkkkkkkk
+kwwkkwwk
+kwwwwwwk
+kbccbbbk
+kbcbbbbk
+kbbbbbbk
+kbbbbbbk
+kbbbbbbk
+kbbbbbBk
+kwwkkwwk
+kwwkkwwk
+kkkkkkkk`,
     disc: `
 ...kkkkkk...
 .kkMMMMMMkk.
@@ -211,6 +224,13 @@ kMMMMMMMMmMk
 ...kkkkkk...`
 };
 
+// Stesso disegno, altri colori
+const TINTS = {
+    'crown-gold': ['crown', {}],
+    'crown-silver': ['crown', { y: '#e3e8f2', o: '#8d96ad', r: '#3f7fd6' }],
+    'crown-bronze': ['crown', { y: '#e0905a', o: '#8f4d2c', r: '#24683f' }]
+};
+
 const MONO = new Set(['play', 'pause', 'gear', 'check', 'cross', 'speaker']);
 
 const cache = new Map();
@@ -224,18 +244,22 @@ function canvas(w, h) {
 
 function spriteData(name) {
     if (cache.has(name)) return cache.get(name);
-    const rows = SPRITES[name].trim().split('\n');
+    const [shape, tint] = TINTS[name] ?? [name, {}];
+    const ink = { ...INK, ...tint };
+    const rows = SPRITES[shape].trim().split('\n');
     const w = Math.max(...rows.map(r => r.length));
     const [c, ctx] = canvas(w, rows.length);
     rows.forEach((row, y) => [...row].forEach((ch, x) => {
-        if (!INK[ch]) return;
-        ctx.fillStyle = INK[ch];
+        if (!ink[ch]) return;
+        ctx.fillStyle = ink[ch];
         ctx.fillRect(x, y, 1, 1);
     }));
-    const data = { url: c.toDataURL(), w, h: rows.length };
+    const data = { canvas: c, url: c.toDataURL(), w, h: rows.length };
     cache.set(name, data);
     return data;
 }
+
+export const spriteCanvas = name => spriteData(name).canvas;
 
 // Sprite come <img>; scale = quanti pixel dello schermo per ogni pixel disegnato
 export function sprite(name, scale = 2) {
@@ -369,6 +393,30 @@ export function avatar(id, className = 'avatar') {
     return id === null
         ? h('div', { className: className + ' avatar-empty' }, sprite('note', 3))
         : h('img', { className, src: '/avatar/' + encodeURIComponent(id), alt: '' });
+}
+
+// Corona per i primi tre, a parità di punti la stessa; serve almeno un punto
+export function medal(team, teams) {
+    if (team.score < 1) return null;
+    return ['crown-gold', 'crown-silver', 'crown-bronze'][teams.filter(t => t.score > team.score).length] ?? null;
+}
+
+// "Artista - Titolo" su due righe
+export const splitTitle = title => title.replace(/\s+[-–]\s+/, '\n');
+
+// Il titolo più grande che entra nello spazio, senza spezzare le parole
+export function fitText(el, width, height) {
+    let low = 24, high = 400;
+    el.style.width = `${width}px`;
+    el.style.maxWidth = `${width}px`;
+    el.style.overflowWrap = 'normal'; // una parola troppo lunga deve sporgere, non andare a capo
+    while (high - low > 2) {
+        const size = (low + high) >> 1;
+        el.style.fontSize = `${size}px`;
+        if (el.scrollWidth <= width && el.scrollHeight <= height) low = size; else high = size;
+    }
+    el.style.fontSize = `${low}px`;
+    el.style.width = el.style.maxWidth = el.style.overflowWrap = '';
 }
 
 export function toaster(el) {

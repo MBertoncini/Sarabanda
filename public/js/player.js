@@ -9,15 +9,19 @@ export class Player {
 
     get playing() { return this.source !== null; }
 
-    // I browser permettono l'audio solo dopo un click: va chiamata da un gesto
-    wake() {
+    get awake() { return this.ctx?.state === 'running'; }
+
+    // I browser permettono l'audio solo dopo un click sulla pagina: senza, resume() resta in attesa
+    // per sempre. Risponde se l'audio è acceso.
+    async wake() {
         if (!this.ctx) {
             this.ctx = new AudioContext();
             this.analyser = this.ctx.createAnalyser();
             this.analyser.fftSize = 256;
             this.analyser.connect(this.ctx.destination);
         }
-        return this.ctx.resume();
+        await Promise.race([this.ctx.resume(), new Promise(resolve => setTimeout(resolve, 400))]);
+        return this.awake;
     }
 
     async load(file) {
@@ -76,5 +80,11 @@ export class Player {
     tick() { this.tone('square', 880, 880, 0.08, 0.15); }
     gong() { this.tone('sine', 100, 50, 2, 0.8); this.tone('sine', 150, 75, 1.5, 0.4); }
     right() { [523, 659, 784, 1047].forEach((f, i) => this.tone('square', f, f, 0.12, 0.12, i * 0.09)); }
+    fanfare() {
+        [[392, 0], [523, .15], [659, .3], [784, .45], [659, .7], [784, .85], [1047, 1]].forEach(([f, at]) => {
+            this.tone('square', f, f, at === 1 ? 0.9 : 0.2, 0.12, at);
+            this.tone('triangle', f / 2, f / 2, at === 1 ? 0.9 : 0.2, 0.2, at);
+        });
+    }
     wrong() { this.tone('sawtooth', 160, 70, 0.5, 0.2); }
 }

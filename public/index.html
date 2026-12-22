@@ -17,7 +17,7 @@
                 <h2>Entrate in gara</h2>
                 <canvas class="qr"></canvas>
                 <p class="url"></p>
-                <select class="net" aria-label="Rete da usare" hidden></select>
+                <select class="net" id="join-net" aria-label="Rete da usare" hidden></select>
                 <p>Inquadrate il codice col telefono, sullo stesso WiFi di questo PC.</p>
             </section>
             <div class="lobby-main">
@@ -32,6 +32,7 @@
                     <div id="lobby-teams"></div>
                 </section>
                 <div class="lobby-foot">
+                    <button class="btn open-judge"><i data-sprite="phone"></i>Giudica dal telefono</button>
                     <button class="btn open-settings"><i data-sprite="gear"></i>Regole</button>
                     <button class="btn green" id="start" disabled>Si comincia</button>
                 </div>
@@ -45,8 +46,9 @@
             <div class="curtain left"></div><div class="curtain right"></div>
             <div class="valance"></div>
             <div class="hud">
-                <div class="counter" id="counter"></div>
+                <div><div class="counter" id="counter"></div><div class="counter goal" id="goal" hidden></div></div>
                 <div>
+                    <button class="btn icon open-judge" aria-label="Giudica dal telefono" title="Giudica dal telefono"><i data-sprite="phone"></i></button>
                     <button class="btn icon" id="open-qr">QR</button>
                     <button class="btn icon open-settings" aria-label="Regole" title="Regole"><i data-sprite="gear"></i></button>
                     <button class="btn icon" id="reset" aria-label="Termina la partita" title="Termina la partita"><i data-sprite="cross"></i></button>
@@ -73,8 +75,8 @@
 
     <dialog id="booking">
         <div id="booking-avatar"></div>
-        <h2 id="booking-name"></h2>
-        <p id="booking-text"></p>
+        <div id="booking-who"><h2 id="booking-name"></h2><p id="booking-text"></p></div>
+        <div id="booking-title" hidden></div>
         <div id="timer"></div>
         <div id="answers"></div>
         <button class="btn" id="booking-reveal"><i data-sprite="eye"></i>Mostra il titolo <kbd>R</kbd></button>
@@ -93,6 +95,11 @@
                 <label class="choice"><input type="checkbox" name="timer"><span>10 secondi per rispondere<small>Alla fine suona il gong, poi decidi tu</small></span></label>
                 <label class="choice"><input type="checkbox" name="retry"><span>Chi sbaglia può riprovare<small>Altrimenti resta fuori fino alla prossima canzone</small></span></label>
             </fieldset>
+            <fieldset>
+                <legend>Obiettivi a punti</legend>
+                <label class="goals"><input type="text" name="goals" inputmode="text" autocomplete="off" placeholder="nessuno">
+                <small>Uno o più, per esempio: 5, 10, 20. Il primo che ci arriva si prende il palco con una stella della musica; all'ultimo salgono tutte.</small></label>
+            </fieldset>
         </form>
     </dialog>
 
@@ -110,10 +117,24 @@
         <select class="net" aria-label="Rete da usare" hidden></select>
     </dialog>
 
+    <dialog id="judge-qr" class="join">
+        <div class="row"><h2>Giudica dal telefono</h2><button class="btn icon close" aria-label="Chiudi"><i data-sprite="cross"></i></button></div>
+        <canvas id="judge-code"></canvas>
+        <p>Solo per il giudice: chi inquadra questo codice comanda la partita. La musica continua a uscire da qui.</p>
+    </dialog>
+
+    <div id="party" hidden></div>
+
+    <div id="bars">
+        <button id="audio-off" hidden>Clicca qui per accendere l'audio</button>
+        <div id="no-audio" hidden>Per sentire la musica serve un click sulla pagina del PC</div>
+        <div id="no-stage" hidden><span>Il PC con le canzoni non è collegato</span><button class="btn" id="take-stage">Suona da qui</button></div>
+    </div>
     <div id="claims"></div>
     <div id="toast" role="status"></div>
 
     <script src="/socket.io/socket.io.min.js"></script>
+    <script src="/vendor/NoSleep.min.js"></script>
     <script type="module" src="/js/host.js"></script>
 </body>
 </html>

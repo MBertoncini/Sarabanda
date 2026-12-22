@@ -17,7 +17,11 @@ npm start
 
 Poi, sul PC, apri `http://localhost:3000`. Le squadre inquadrano il QR che appare nella pagina.
 
-Il PC che ospita il gioco è sempre il giudice. Per usare la console da un altro dispositivo, apri l'indirizzo con il codice (`/?k=...`) scritto nella finestra del server.
+### Giudicare dal divano
+
+Sul PC premi **Giudica dal telefono** e inquadra il codice: il telefono diventa un telecomando con gli stessi comandi del PC. Le canzoni si caricano sul PC, che continua a suonarle: la sua pagina deve restare aperta. Dopo averla ricaricata, il browser può chiedere un click sulla pagina prima di far partire l'audio.
+
+Il codice vale finché il server resta acceso. Non mostrarlo alle squadre: chi lo inquadra comanda la partita. Lo stesso indirizzo (`/?k=...`) è scritto nella finestra del server. Se la pagina sul PC è chiusa, può suonare un altro dispositivo: si preme **Suona da qui** e si caricano lì le canzoni.
 
 ## Come si gioca
 
@@ -40,6 +44,9 @@ Il PC che ospita il gioco è sempre il giudice. Per usare la console da un altro
 - **Titolo e artista:** entrambi +2, uno solo +1, nessuno -2
 - **10 secondi per rispondere**, con gong finale
 - **Chi sbaglia può riprovare** sulla stessa canzone
+- **Obiettivi a punti**, per esempio `5, 10, 20`: la prima squadra che arriva a ognuno si prende il palco con una stella della musica in pixel art. All'ultimo obiettivo salgono tutte. Un tocco o `SPAZIO` salta l'animazione
+
+I primi tre in classifica portano la corona d'oro, d'argento e di bronzo (serve almeno un punto; a pari punti, stessa corona).
 
 I punti si correggono a mano con `-` e `+` sotto ogni squadra.
 
@@ -56,7 +63,7 @@ Si scatta dal telefono o si prende dalla galleria, si inquadra trascinandola e d
 - **Immagini:** metti GIF, PNG, JPG o WebP in `GIF/`, poi lancia `npm run gif`. Crea in `GIF/pixel/` versioni in pixel art da pochi KB (serve [ffmpeg](https://ffmpeg.org)). Senza questo passaggio il gioco usa gli originali, che possono essere molto pesanti per i telefoni. Con `npm run gif -- --tutte` le rigenera tutte.
 - **Suoni:** MP3, WAV, OGG o M4A in `Sounds/`.
 - **Nomi suggeriti:** `Hint/nomi_squadre.txt` e `Hint/nomi_membri.txt`, separati da virgole. I nomi delle squadre possono avere al massimo 24 caratteri.
-- **Grafica:** gli sprite sono disegnati a caratteri in `public/js/pixel.js`.
+- **Grafica:** gli sprite sono disegnati a caratteri in `public/js/pixel.js`, i cantanti in `public/js/singers.js`, le loro scene in `public/js/celebrate.js`.
 
 ## Struttura
 
@@ -64,6 +71,7 @@ Si scatta dal telefono o si prende dalla galleria, si inquadra trascinandola e d
 server.js            stato della partita e regole dei buzzer
 public/index.html    console del giudice   (js/host.js, js/player.js, js/songs.js)
 public/mobile.html   telefono              (js/phone.js, js/photo.js)
+public/js/celebrate.js, singers.js   spettacolo di chi raggiunge un obiettivo
 public/js/pixel.js   sprite, sfondi e aiuti condivisi
 tools/gif.js         crea le immagini leggere
 ```

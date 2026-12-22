@@ -1,10 +1,12 @@
-import { avatar, drawButton, h, hydrateSprites, installTiles, sprite, syncList, toaster } from './pixel.js';
+import { avatar, drawButton, fitText, h, hydrateSprites, installTiles, medal, splitTitle, sprite, syncList, toaster } from './pixel.js';
 import { drawPhoto, openPhoto } from './photo.js';
+import { celebration } from './celebrate.js';
 
 const $ = id => document.getElementById(id);
 installTiles();
 hydrateSprites();
 const toast = toaster($('toast'));
+const party = celebration($('party'));
 
 let game = null;
 let options = { avatars: [], sounds: [], teamNames: [], membersHint: '' };
@@ -32,7 +34,16 @@ socket.on('disconnect', reason => {
     if (reason !== 'io server disconnect') render();
 });
 
-socket.on('state', next => { game = next; render(); });
+socket.on('state', next => {
+    game = next;
+    if (game.phase === 'open' || game.phase === 'booked') party.stop(); // il bottone prima di tutto
+    render();
+});
+
+// Subito dopo arriva sempre lo stato aggiornato, che la ferma se i buzzer sono accesi
+socket.on('celebrate', data => { if (teamId) party.start(data); });
+socket.on('celebrate_end', () => party.stop());
+$('party').addEventListener('click', () => party.stop());
 
 socket.on('joined', data => {
     teamId = data.teamId;
@@ -223,7 +234,7 @@ function describe(me) {
         const team = game.teams.find(t => t.id === game.bookedId);
         return team === me ? ['mine', 'Tocca a voi!', 'Dite la risposta ad alta voce'] : ['other', team.name, 'si è prenotata'];
     }
-    if (game.phase === 'revealed') return ['off', game.title, 'Era questa!'];
+    if (game.phase === 'revealed') return ['off', splitTitle(game.title), 'Era questa!'];
     if (game.excluded.includes(me.id)) return ['off', 'Sbagliato!', 'Fuori fino alla prossima canzone'];
     if (game.phase === 'open') return ['on', 'Che canzone è?', 'Premete per primi!'];
     return ['off', 'Orecchie aperte', 'La musica sta per partire'];
@@ -233,6 +244,8 @@ function renderPlay(me) {
     const [look, headline, hint] = describe(me);
     $('play').dataset.look = look;
     $('headline').textContent = headline;
+    $('headline').style.fontSize = '';
+    if (game.phase === 'revealed') fitText($('headline'), document.querySelector('.arena').clientWidth - 32, innerHeight * 0.18);
     $('hint').textContent = hint;
     $('my-name').textContent = me.name;
     $('my-score').textContent = me.score;
@@ -255,7 +268,12 @@ function renderPlay(me) {
     const ranked = [...game.teams].sort((a, b) => b.score - a.score);
     syncList($('ranking'), ranked, team => h('li', {}, h('span'), avatar(team.avatar), h('span', {}, team.name), h('span')), (li, team) => {
         const [place, , score] = li.querySelectorAll('span');
-        place.textContent = 1 + ranked.filter(t => t.score > team.score).length;
+        const prize = medal(team, ranked);
+        const rank = prize ?? String(1 + ranked.filter(t => t.score > team.score).length);
+        if (place.dataset.rank !== rank) {
+            place.dataset.rank = rank;
+            place.replaceChildren(prize ? sprite(prize) : rank);
+        }
         score.textContent = team.score;
         li.classList.toggle('me-row', team === me);
         li.classList.toggle('offline', !team.connected);
