@@ -55,7 +55,7 @@ Si scatta dal telefono o si prende dalla galleria, si inquadra trascinandola e d
 
 - **Immagini:** metti GIF, PNG, JPG o WebP in `GIF/`, poi lancia `npm run gif`. Crea in `GIF/pixel/` versioni in pixel art da pochi KB (serve [ffmpeg](https://ffmpeg.org)). Senza questo passaggio il gioco usa gli originali, che possono essere molto pesanti per i telefoni. Con `npm run gif -- --tutte` le rigenera tutte.
 - **Suoni:** MP3, WAV, OGG o M4A in `Sounds/`.
-- **Nomi suggeriti:** `Hint/nomi_squadre.txt` e `Hint/nomi_membri.txt`, separati da virgole. Se sono vuoti si usa un elenco di serie.
+- **Nomi suggeriti:** `Hint/nomi_squadre.txt` e `Hint/nomi_membri.txt`, separati da virgole. I nomi delle squadre possono avere al massimo 24 caratteri.
 - **Grafica:** gli sprite sono disegnati a caratteri in `public/js/pixel.js`.
 
 ## Struttura

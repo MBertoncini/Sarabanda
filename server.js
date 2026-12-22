@@ -66,25 +66,11 @@ function readHints(file, fallback) {
     return fallback;
 }
 
-// Al massimo 24 caratteri, come il campo del telefono
-const DEFAULT_TEAMS = [
-    'Duran Durum', 'Dire Stretti', 'Jovanotti in Bianco', 'Gianna e i 7 Nannini', 'Mina Vagante', 'Rettore Magnifico',
-    'Ramazzotti e Ghiaccio', 'Elodie et Impera', 'Mahmood Swings', 'Ultimo Senza Ascensore', 'Lucio Dalla A alla Z',
-    'Battiato ma Non Vinto', 'La Pausini Caffè', 'Nomadi Digitali', 'Max Pezzi di Ricambio', 'Tiziano Ferro da Stiro',
-    'Måneskin Care', 'Guns N\' Rosé', 'Red Hot Chili Pecorino', 'Pink Freud', 'Rolling Scones', 'Spritz Girls',
-    'Daft Pranzo', 'Fritto Fighters', 'Depeche Moda Uomo', 'Annalisa dei Conti', 'Ricchi, Poveri e Tirchi',
-    'Elio e le Storie Stese', 'Bee Gin Tonic', 'Zucchero a Velo', 'Matia Bazar Cinese', 'Backstreet Bolliti'
-];
-const DEFAULT_MEMBERS = ['Ale, Vale e un imbucato', 'Noi tre e il cane', 'Teo e chi passava di lì', 'Sara, Edo e lo stonato',
-    'I soliti, più uno bravo', 'Due che sanno, due no'];
+// Usati solo se i file in Hint/ mancano o sono vuoti
+const DEFAULT_TEAMS = ['I Piccioni', 'Le Tegole', 'Gli Armadi', 'I Telefoni', 'Le Sedie', 'I Termosifoni'];
+const DEFAULT_MEMBERS = ['Marco', 'Giulia', 'Andrea', 'Francesca', 'Luca', 'Chiara'];
 
 const shuffle = list => list.map(v => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map(p => p[1]);
-
-// Dal file si pescano tre nomi, dall'elenco di serie una frase già pronta
-function membersHint() {
-    const custom = readHints('nomi_membri.txt', null);
-    return custom ? shuffle(custom).slice(0, 3).join(', ') : shuffle(DEFAULT_MEMBERS)[0];
-}
 
 app.use(express.static(DIR.public));
 app.use('/Sounds', express.static(DIR.sounds));
@@ -115,7 +101,7 @@ app.get('/api/options', (req, res) => {
         avatars: [...avatarMap().keys()],
         sounds: listFiles(DIR.sounds, AUDIO),
         teamNames: readHints('nomi_squadre.txt', DEFAULT_TEAMS),
-        membersHint: membersHint()
+        membersHint: shuffle(readHints('nomi_membri.txt', DEFAULT_MEMBERS)).slice(0, 3).join(', ')
     });
 });
 
