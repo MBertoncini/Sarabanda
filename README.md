@@ -1,287 +1,85 @@
-# 🎵 SARABANDA - Party Game
+# Sarabanda
 
-Un gioco musicale interattivo locale per PC e smartphone, ispirato al famoso quiz musicale televisivo. Il giudice controlla il gioco dal PC mentre i concorrenti giocano dai loro telefoni utilizzando il buzzer virtuale.
+Quiz musicale da salotto. Il PC del giudice suona le canzoni, le squadre si prenotano dal telefono: chi preme per primo risponde.
 
----
+Funziona sulla rete di casa, anche senza internet: basta che PC e telefoni siano sullo stesso WiFi.
 
-## 🎮 Caratteristiche
+## Avvio
 
-- **Multiplayer locale**: Supporta più squadre che giocano contemporaneamente
-- **Interface responsive**: Console giudice su PC, buzzer sui telefoni
-- **Personalizzazione squadre**: Ogni squadra sceglie una GIF e un suono distintivi
-- **Sistema di punteggio flessibile**:
-  - **Classico**: +1 per risposta corretta, -1 per risposta sbagliata
-  - **Titolo+Autore**: +2 per entrambi corretti, 0 per uno solo, -2 per errore totale
-- **Riconnessione automatica**: Le squadre possono riconnettersi se perdono la connessione
-- **QR Code automatico**: Scansiona per connetterti rapidamente
-- **Classifica in tempo reale**: Visibile sia dal giudice che dai concorrenti
-- **Wake Lock**: Lo schermo del telefono non si spegne durante il gioco
-- **Visualizzatore audio**: Spettro audio animato durante la riproduzione dei brani
-- **Gestione brani**: Carica le tue playlist MP3 via drag & drop
+**Con l'eseguibile (Windows):** doppio click su `SarabandaGame.exe`. Le cartelle `public`, `GIF`, `Sounds` e `Hint` devono stare accanto al file.
 
----
-
-## 📁 Struttura del Progetto
-
-```
-Sarabanda/
-├── SarabandaGame.exe        # Eseguibile per Windows (generato)
-├── server.js                # Server Node.js principale
-├── package.json             # Dipendenze del progetto
-├── README.md                # Questo file
-├── public/                  # File web dell'interfaccia
-│   ├── index.html          # Console del giudice
-│   └── mobile.html         # Interfaccia mobile per i concorrenti
-├── GIF/                     # GIF per le squadre (personalizzabili)
-│   ├── example1.gif
-│   ├── example2.gif
-│   └── ...
-├── Sounds/                  # Suoni per le squadre (personalizzabili)
-│   ├── sound1.mp3
-│   ├── sound2.mp3
-│   └── ...
-└── Hint/                    # Suggerimenti per nomi (personalizzabili)
-    ├── nomi_squadre.txt    # Nomi suggeriti per le squadre
-    └── nomi_membri.txt     # Nomi suggeriti per i membri
-```
-
----
-
-## 🚀 Avvio Rapido
-
-### Opzione 1: Usa l'Eseguibile (Consigliato)
-
-1. **Avvia il server**:
-   - Fai doppio click su `SarabandaGame.exe`
-   - Si aprirà una finestra nera (terminale) con:
-     - Il link per il giudice: `http://localhost:3000`
-     - Un QR Code da scansionare con i telefoni
-     - Il link manuale per i telefoni
-
-2. **Giudice**: Apri `http://localhost:3000` nel browser del PC
-
-3. **Concorrenti**: Scansiona il QR Code con la fotocamera del telefono oppure digita manualmente l'URL mostrato
-
-### Opzione 2: Sviluppo con Node.js
-
-Se hai Node.js installato e vuoi modificare il codice:
+**Con Node.js 18 o successivo:**
 
 ```bash
-# Installa le dipendenze
 npm install
-
-# Avvia il server
 npm start
 ```
 
----
+Poi, sul PC, apri `http://localhost:3000`. Le squadre inquadrano il QR che appare nella pagina.
 
-## 🎯 Come Giocare
+Il PC che ospita il gioco è sempre il giudice. Per usare la console da un altro dispositivo, apri l'indirizzo con il codice (`/?k=...`) scritto nella finestra del server.
 
-### Setup Iniziale (Giudice)
+## Come si gioca
 
-1. **Carica i brani musicali**:
-   - Trascina i file MP3 nell'area di drop
-   - Oppure clicca per selezionarli dal file manager
-   - I brani verranno caricati nella playlist
+1. Trascina le canzoni nella pagina. Restano salvate nel browser anche se la ricarichi. Il nome del file è il titolo da indovinare.
+2. Le squadre si iscrivono dal telefono: nome, suono e una foto di gruppo (o una delle immagini pronte).
+3. Premi **Si comincia**, poi **Nuova canzone**. Dopo il conto alla rovescia parte la musica e si accendono i buzzer.
+4. Quando una squadra si prenota la musica si ferma e tu giudichi la risposta.
+   - Giusto: il titolo viene svelato.
+   - Sbagliato: la musica riparte per le altre squadre. Chi ha sbagliato resta fuori fino alla prossima canzone.
 
-2. **Configura il sistema di punteggio**:
-   - Clicca sull'icona ⚙️ in alto a destra
-   - Scegli tra:
-     - **Classico (+1/-1)**: Risposta corretta +1, sbagliata -1
-     - **Titolo+Autore (+2/0/-2)**: Entrambi corretti +2, uno solo 0, errore -2
+| Tasto | Cosa fa |
+|---|---|
+| `SPAZIO` | Nuova canzone |
+| `R` | Rivela il titolo |
+| `1` `2` `3` | Giudica la risposta, nell'ordine dei bottoni |
 
-3. **Aspetta che le squadre si registrino**:
-   - Ogni squadra sceglie nome, membri, GIF e suono
-   - Le squadre appaiono nella lobby in tempo reale
+### Regole (icona dell'ingranaggio)
 
-4. **Avvia il gioco**:
-   - Clicca "INIZIA PARTITA" quando tutte le squadre sono pronte
+- **Classico:** giusto +1, sbagliato -1
+- **Titolo e artista:** entrambi +2, uno solo +1, nessuno -2
+- **10 secondi per rispondere**, con gong finale
+- **Chi sbaglia può riprovare** sulla stessa canzone
 
-### Durante la Partita
+I punti si correggono a mano con `-` e `+` sotto ogni squadra.
 
-#### Console Giudice:
+### Se un telefono si scollega
 
-1. **Riproduci un brano**: Clicca ▶ per far partire la canzone
-2. **Attiva il buzzer**: Clicca "🔓 SBLOCCA" per permettere alle squadre di prenotarsi
-3. **Gestisci le prenotazioni**:
-   - La prima squadra che preme il buzzer viene mostrata
-   - Clicca "✓ CORRETTO" o "✗ SBAGLIATO" per assegnare i punti
-   - Se hai selezionato "Titolo+Autore", avrai opzioni aggiuntive
-4. **Rivela il titolo**: Clicca "👁 MOSTRA TITOLO" per mostrare la soluzione a tutti
-5. **Prossimo round**: Clicca "NUOVO ROUND" e ricomincia
+La squadra rientra da sola, con i suoi punti. Per rientrare da un altro telefono, si sceglie la squadra nella pagina di iscrizione e il giudice conferma.
 
-#### Interfaccia Mobile (Concorrenti):
+### La foto di gruppo
 
-1. **Registrazione**:
-   - Inserisci il nome della squadra e i membri
-   - Scegli una GIF (avatar della squadra)
-   - Scegli un suono (che si sentirà quando prenoti)
-   - Clicca "🎮 ENTRA IN GIOCO"
+Si scatta dal telefono o si prende dalla galleria, si inquadra trascinandola e diventa pixel art. La riduzione avviene sul telefono: al PC arriva solo l'immagine da 128x128 pixel, tenuta in memoria e mai salvata su disco. Sparisce a fine partita.
 
-2. **Durante la partita**:
-   - Vedi la **classifica compatta** in alto con tutti i punteggi
-   - Il buzzer cambierà da "BLOCCATO" a "PRENOTA!" quando attivo
-   - Premi il buzzer per prenotare la risposta
-   - Lo schermo **non si spegne** automaticamente durante il gioco
+## Personalizzare
 
----
+- **Immagini:** metti GIF, PNG, JPG o WebP in `GIF/`, poi lancia `npm run gif`. Crea in `GIF/pixel/` versioni in pixel art da pochi KB (serve [ffmpeg](https://ffmpeg.org)). Senza questo passaggio il gioco usa gli originali, che possono essere molto pesanti per i telefoni. Con `npm run gif -- --tutte` le rigenera tutte.
+- **Suoni:** MP3, WAV, OGG o M4A in `Sounds/`.
+- **Nomi suggeriti:** `Hint/nomi_squadre.txt` e `Hint/nomi_membri.txt`, separati da virgole. Se sono vuoti si usa un elenco di serie.
+- **Grafica:** gli sprite sono disegnati a caratteri in `public/js/pixel.js`.
 
-## 🔧 Personalizzazione
+## Struttura
 
-### Cambiare GIF e Suoni
-
-Puoi personalizzare le GIF e i suoni semplicemente sostituendo i file nelle cartelle:
-
-- **GIF**: Aggiungi file `.gif`, `.png`, `.jpg`, `.jpeg`, `.webp` nella cartella `GIF/`
-- **Suoni**: Aggiungi file `.mp3`, `.wav`, `.ogg`, `.m4a` nella cartella `Sounds/`
-
-Le modifiche saranno disponibili al prossimo avvio del server.
-
-### Suggerimenti per Nomi
-
-Modifica i file nella cartella `Hint/`:
-
-- **`nomi_squadre.txt`**: Lista di nomi suggeriti per le squadre (separati da virgola)
-- **`nomi_membri.txt`**: Lista di nomi suggeriti per i membri (separati da virgola)
-
-Esempio:
 ```
-I Fantastici 4, Le Tigri, I Draghi, Gli Aquilotti, Le Stelle
+server.js            stato della partita e regole dei buzzer
+public/index.html    console del giudice   (js/host.js, js/player.js, js/songs.js)
+public/mobile.html   telefono              (js/phone.js, js/photo.js)
+public/js/pixel.js   sprite, sfondi e aiuti condivisi
+tools/gif.js         crea le immagini leggere
 ```
 
----
-
-## 🛠️ Sviluppo e Build
-
-### Dipendenze
-
-Il progetto usa le seguenti librerie Node.js:
-
-- **express**: Web server
-- **socket.io**: Comunicazione real-time tra giudice e concorrenti
-- **ip**: Rilevamento automatico dell'indirizzo IP locale
-- **qrcode-terminal**: Generazione QR Code nel terminale
-
-### Generare l'Eseguibile
-
-Se modifichi il codice e vuoi rigenerare l'eseguibile:
+## Rigenerare l'eseguibile
 
 ```bash
-# Installa pkg globalmente (solo la prima volta)
-npm install -g pkg
-
-# Genera l'eseguibile per Windows 64-bit
-pkg . --targets node18-win-x64 --output SarabandaGame
+npm run build
 ```
 
-**Opzioni disponibili**:
-- `node18-win-x64`: Windows 64-bit
-- `node18-linux-x64`: Linux 64-bit
-- `node18-macos-x64`: macOS 64-bit
-- `node18-macos-arm64`: macOS Apple Silicon (M1/M2)
+Le pagine in `public/` vengono lette dalla cartella: l'eseguibile va rigenerato solo quando cambia `server.js` o una dipendenza.
 
-Per generare eseguibili per più piattaforme:
-```bash
-pkg . --targets node18-win-x64,node18-linux-x64,node18-macos-x64 --output SarabandaGame
-```
+## Problemi comuni
 
-### Comandi Utili
+- **Il telefono non apre la pagina:** controlla che sia sullo stesso WiFi (non la rete ospiti) e che il firewall di Windows consenta la porta 3000. Se il PC ha più reti, scegli quella giusta nel menu sotto il QR.
+- **"La porta 3000 è già occupata":** Sarabanda è già aperto in un'altra finestra. Oppure usa un'altra porta con la variabile `PORT`.
+- **Lo schermo del telefono si spegne:** su alcuni modelli il blocco dello spegnimento non funziona. Il telefono rientra comunque da solo quando si riaccende.
 
-```bash
-# Installa le dipendenze
-npm install
-
-# Avvia il server in modalità sviluppo
-npm start
-
-# Genera l'eseguibile
-pkg . --targets node18-win-x64 --output SarabandaGame
-
-# Genera per tutte le piattaforme principali
-pkg . --targets node18-win-x64,node18-linux-x64,node18-macos-x64 --output SarabandaGame
-```
-
----
-
-## 🌐 Requisiti di Rete
-
-- **PC e telefoni devono essere sulla stessa rete WiFi**
-- **Porta 3000**: Il server usa la porta 3000 (assicurati che non sia bloccata dal firewall)
-- **Firewall di Windows**: Potrebbe essere necessario consentire l'accesso alla porta 3000
-
-Se il firewall blocca le connessioni:
-1. Apri "Firewall di Windows Defender"
-2. Clicca su "Impostazioni avanzate"
-3. Aggiungi una nuova regola in entrata per la porta 3000
-
----
-
-## 📱 Compatibilità
-
-### Browser Supportati
-
-- **Desktop**: Chrome, Firefox, Edge, Safari (ultime versioni)
-- **Mobile**: Chrome, Safari, Firefox (ultime versioni)
-
-### Wake Lock API
-
-La funzionalità di prevenzione dello spegnimento dello schermo è supportata su:
-- Chrome/Edge per Android
-- Safari per iOS (limitato)
-
-Se il tuo browser non supporta Wake Lock, lo schermo potrebbe spegnersi normalmente.
-
----
-
-## 🐛 Risoluzione Problemi
-
-### Le squadre non vedono le GIF/Suoni
-
-1. Controlla che le cartelle `GIF/` e `Sounds/` siano nella stessa directory dell'eseguibile
-2. Verifica che il firewall non blocchi la porta 3000
-3. Assicurati che PC e telefoni siano sulla stessa rete WiFi
-4. Controlla i log nel terminale per vedere se le richieste arrivano
-
-### Errore `io is not defined`
-
-Se vedi questo errore, significa che Socket.IO non si sta caricando. Il progetto ora usa la CDN di Socket.IO, quindi richiede una connessione internet attiva.
-
-### Il server non si avvia
-
-1. Verifica che la porta 3000 non sia già in uso
-2. Chiudi eventuali istanze precedenti di SarabandaGame.exe
-3. Controlla che tutte le cartelle (`public/`, `GIF/`, `Sounds/`, `Hint/`) siano presenti
-
----
-
-## 🎨 Tecnologie Utilizzate
-
-- **Frontend**: HTML5, CSS3, JavaScript (Vanilla)
-- **Backend**: Node.js, Express
-- **Real-time**: Socket.IO
-- **Audio**: Web Audio API
-- **Wake Lock**: Screen Wake Lock API
-- **Build**: pkg (per la generazione dell'eseguibile)
-
----
-
-## 📝 Licenza
-
-Progetto open source creato per scopi didattici e ricreativi.
-
----
-
-## 🤝 Contributi
-
-Sentiti libero di aprire issue o pull request per migliorare il gioco!
-
----
-
-## 📞 Supporto
-
-Per problemi o domande, apri un issue su GitHub.
-
----
-
-**Buon divertimento! 🎵🎉**
+Font: Press Start 2P e Jersey 10 (licenza OFL, in `public/fonts/`).

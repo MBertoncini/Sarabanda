@@ -1,401 +1,392 @@
 const express = require('express');
 const http = require('http');
-const { Server } = require("socket.io");
+const { Server } = require('socket.io');
 const path = require('path');
-const ip = require('ip');
+const os = require('os');
 const fs = require('fs');
 const crypto = require('crypto');
-const qrcode = require('qrcode-terminal');
+const QRCode = require('qrcode');
+
+const PORT = Number(process.env.PORT) || 3000;
+
+// Con l'eseguibile le cartelle stanno accanto al file .exe, altrimenti accanto a server.js
+const BASE = process.pkg ? path.dirname(process.execPath) : __dirname;
+const DIR = {
+    public: path.join(BASE, 'public'),
+    gif: path.join(BASE, 'GIF'),
+    pixel: path.join(BASE, 'GIF', 'pixel'), // versioni leggere, create da "npm run gif"
+    sounds: path.join(BASE, 'Sounds'),
+    hints: path.join(BASE, 'Hint')
+};
 
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server, {
-    cors: {
-        origin: "*",
-        methods: ["GET", "POST"]
+    maxHttpBufferSize: 2e5, // la foto di una squadra pesa qualche decina di KB
+    // Accetta solo le pagine servite da questo server
+    allowRequest: (req, done) => {
+        const origin = req.headers.origin;
+        let ok = true;
+        if (origin) {
+            try { ok = new URL(origin).host === req.headers.host; } catch { ok = false; }
+        }
+        done(null, ok);
     }
 });
 
-// Middleware per logging delle richieste
-app.use((req, res, next) => {
-    console.log(`${new Date().toISOString()} - ${req.method} ${req.url} from ${req.ip}`);
-    next();
+// ---------------------------------------------------------------- file
+
+const IMAGE = /\.(gif|png|jpe?g|webp)$/i;
+const AUDIO = /\.(mp3|wav|ogg|m4a)$/i;
+
+function listFiles(dir, filter) {
+    try {
+        return fs.readdirSync(dir).filter(f => filter.test(f));
+    } catch {
+        return [];
+    }
+}
+
+const baseName = f => f.replace(/\.[^.]+$/, '');
+
+// id avatar (nome senza estensione) -> file da servire; la versione leggera ha la precedenza
+function avatarMap() {
+    const map = new Map();
+    for (const f of listFiles(DIR.gif, IMAGE)) map.set(baseName(f), path.join(DIR.gif, f));
+    for (const f of listFiles(DIR.pixel, IMAGE)) map.set(baseName(f), path.join(DIR.pixel, f));
+    return map;
+}
+
+function readHints(file, fallback) {
+    try {
+        const list = fs.readFileSync(path.join(DIR.hints, file), 'utf8')
+            .split(/[,\n]/).map(s => s.trim()).filter(Boolean);
+        if (list.length) return list;
+    } catch { /* il file è facoltativo */ }
+    return fallback;
+}
+
+// Al massimo 24 caratteri, come il campo del telefono
+const DEFAULT_TEAMS = [
+    'Duran Durum', 'Dire Stretti', 'Jovanotti in Bianco', 'Gianna e i 7 Nannini', 'Mina Vagante', 'Rettore Magnifico',
+    'Ramazzotti e Ghiaccio', 'Elodie et Impera', 'Mahmood Swings', 'Ultimo Senza Ascensore', 'Lucio Dalla A alla Z',
+    'Battiato ma Non Vinto', 'La Pausini Caffè', 'Nomadi Digitali', 'Max Pezzi di Ricambio', 'Tiziano Ferro da Stiro',
+    'Måneskin Care', 'Guns N\' Rosé', 'Red Hot Chili Pecorino', 'Pink Freud', 'Rolling Scones', 'Spritz Girls',
+    'Daft Pranzo', 'Fritto Fighters', 'Depeche Moda Uomo', 'Annalisa dei Conti', 'Ricchi, Poveri e Tirchi',
+    'Elio e le Storie Stese', 'Bee Gin Tonic', 'Zucchero a Velo', 'Matia Bazar Cinese', 'Backstreet Bolliti'
+];
+const DEFAULT_MEMBERS = ['Ale, Vale e un imbucato', 'Noi tre e il cane', 'Teo e chi passava di lì', 'Sara, Edo e lo stonato',
+    'I soliti, più uno bravo', 'Due che sanno, due no'];
+
+const shuffle = list => list.map(v => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map(p => p[1]);
+
+// Dal file si pescano tre nomi, dall'elenco di serie una frase già pronta
+function membersHint() {
+    const custom = readHints('nomi_membri.txt', null);
+    return custom ? shuffle(custom).slice(0, 3).join(', ') : shuffle(DEFAULT_MEMBERS)[0];
+}
+
+app.use(express.static(DIR.public));
+app.use('/Sounds', express.static(DIR.sounds));
+
+// Foto delle squadre: solo in memoria, spariscono con la squadra o a fine partita
+const PHOTO_PREFIX = 'foto:';
+const PHOTO_SIZE = 128;
+
+function isPhoto(data) {
+    return Buffer.isBuffer(data) && data.length > 33 && data.length <= 150_000 &&
+        data.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) &&
+        data.readUInt32BE(16) === PHOTO_SIZE && data.readUInt32BE(20) === PHOTO_SIZE;
+}
+
+app.get('/avatar/:id', (req, res) => {
+    if (req.params.id.startsWith(PHOTO_PREFIX)) {
+        const photo = findTeam(req.params.id.slice(PHOTO_PREFIX.length))?.photo;
+        if (!photo) return res.sendStatus(404);
+        return res.set({ 'Cache-Control': 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff' }).type('png').send(photo);
+    }
+    const file = avatarMap().get(req.params.id);
+    if (!file) return res.sendStatus(404);
+    res.sendFile(file, { maxAge: '1h' });
 });
 
-// Serve i file statici (HTML, CSS, JS) dalla cartella 'public'
-app.use(express.static(path.join(process.cwd(), 'public')));
-// Serve le GIF dalla cartella GIF
-app.use('/GIF', express.static(path.join(process.cwd(), 'GIF')));
-// Serve i suoni dalla cartella Sounds
-app.use('/Sounds', express.static(path.join(process.cwd(), 'Sounds')));
+app.get('/api/options', (req, res) => {
+    res.json({
+        avatars: [...avatarMap().keys()],
+        sounds: listFiles(DIR.sounds, AUDIO),
+        teamNames: readHints('nomi_squadre.txt', DEFAULT_TEAMS),
+        membersHint: membersHint()
+    });
+});
 
-// Traccia GIF e suoni già selezionati
-let usedGifs = new Set();
-let usedSounds = new Set();
+// ---------------------------------------------------------------- rete e QR
 
-// NUOVO: Sistema di sessioni
-let gameSession = {
-    active: false,           // Il gioco è attivo?
-    sessionId: null,         // ID univoco della sessione
-    teams: [],               // { id, sessionToken, name, members, gif, sound, score, connected }
+// Indirizzi IPv4 locali, con le schede virtuali (WSL, VirtualBox, VPN...) in fondo
+function localAddresses() {
+    const virtual = /virtual|vmware|vethernet|wsl|docker|hyper-v|vpn|tailscale|zerotier|tun|tap/i;
+    const found = [];
+    for (const [name, list] of Object.entries(os.networkInterfaces())) {
+        for (const i of list) {
+            if (i.family === 'IPv4' && !i.internal) found.push({ name, address: i.address });
+        }
+    }
+    const rank = i => (virtual.test(i.name) ? 10 : 0) + (i.address.startsWith('169.254.') ? 5 : 0) +
+        (i.address.startsWith('192.168.') ? 0 : 1);
+    return found.sort((a, b) => rank(a) - rank(b));
+}
+
+const joinUrl = address => `http://${address}:${PORT}/mobile.html`;
+
+app.get('/api/join', (req, res) => {
+    res.json(localAddresses().map(({ name, address }) => {
+        const { modules } = QRCode.create(joinUrl(address), { errorCorrectionLevel: 'M' });
+        return { name, url: joinUrl(address), size: modules.size, bits: Array.from(modules.data, Number).join('') };
+    }));
+});
+
+// ---------------------------------------------------------------- stato del gioco
+
+// Il PC che ospita il server è sempre giudice; da un altro dispositivo serve questo codice
+const JUDGE_KEY = process.env.JUDGE_KEY || crypto.randomBytes(3).toString('hex');
+
+const newId = (bytes = 8) => crypto.randomBytes(bytes).toString('hex');
+
+// phase: idle     buzzer spenti
+//        open     musica in corso, ci si può prenotare
+//        booked   una squadra sta rispondendo
+//        revealed titolo svelato, buzzer spenti
+const freshGame = () => ({ active: false, phase: 'idle', bookedId: null, excluded: new Set(), title: null, teams: [] });
+let game = freshGame();
+
+function publicState() {
+    return {
+        active: game.active,
+        phase: game.phase,
+        bookedId: game.bookedId,
+        excluded: [...game.excluded],
+        title: game.title,
+        teams: game.teams.map(({ id, name, members, avatar, sound, score, socketId }) =>
+            ({ id, name, members, avatar, sound, score, connected: socketId !== null }))
+    };
+}
+
+const broadcast = () => io.emit('state', publicState());
+const findTeam = id => game.teams.find(t => t.id === id);
+
+function cleanText(value, max) {
+    return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, max) : '';
+}
+
+// Collega un telefono a una squadra; se la squadra era aperta altrove, vince l'ultimo arrivato
+function attach(socket, team) {
+    const old = team.socketId && team.socketId !== socket.id && io.sockets.sockets.get(team.socketId);
+    team.socketId = socket.id;
+    socket.data.teamId = team.id;
+    if (old) {
+        old.data.teamId = null;
+        old.emit('replaced');
+        old.disconnect(true);
+    }
+    socket.emit('joined', { teamId: team.id, token: team.token });
+    broadcast();
+}
+
+function removeTeam(id) {
+    const team = findTeam(id);
+    if (!team) return;
+    game.teams = game.teams.filter(t => t !== team);
+    game.excluded.delete(id);
+    if (game.bookedId === id) {
+        game.bookedId = null;
+        game.phase = game.title ? 'revealed' : 'idle';
+    }
+    const socket = team.socketId && io.sockets.sockets.get(team.socketId);
+    if (socket) {
+        socket.data.teamId = null;
+        socket.emit('left', { message: 'Il giudice ha tolto la squadra dal gioco.' });
+    }
+    broadcast();
+}
+
+// ---------------------------------------------------------------- telefoni
+
+const phoneEvents = {
+    register(socket, data) {
+        if (socket.data.teamId) return;
+        const fail = message => socket.emit('problem', { message });
+        const name = cleanText(data.name, 24);
+        const members = cleanText(data.members, 80);
+        const avatars = [...avatarMap().keys()];
+        const sounds = listFiles(DIR.sounds, AUDIO);
+
+        if (!name) return fail('Scrivi il nome della squadra.');
+        if (game.teams.some(t => t.name.toLowerCase() === name.toLowerCase())) {
+            return fail('C\'è già una squadra con questo nome.');
+        }
+        const photo = data.photo ? data.photo : null;
+        if (photo && !isPhoto(photo)) return fail('Foto non valida, riprova a scattarla.');
+        if (!photo && avatars.length && !avatars.includes(data.avatar)) return fail('Scegli un\'immagine.');
+        if (sounds.length && !sounds.includes(data.sound)) return fail('Scegli un suono.');
+
+        // Doppioni ammessi solo quando le scelte libere sono finite
+        const taken = (key, all) => {
+            const used = new Set(game.teams.map(t => t[key]));
+            return used.has(data[key]) && all.some(x => !used.has(x));
+        };
+        if (!photo && taken('avatar', avatars)) return fail('Immagine appena presa da un\'altra squadra.');
+        if (taken('sound', sounds)) return fail('Suono appena preso da un\'altra squadra.');
+
+        const id = newId(4);
+        const team = {
+            id, token: newId(16), name, members, photo,
+            avatar: photo ? PHOTO_PREFIX + id : avatars.length ? data.avatar : null,
+            sound: sounds.length ? data.sound : null,
+            score: 0, socketId: null
+        };
+        game.teams.push(team);
+        attach(socket, team);
+        console.log(`Squadra registrata: ${name}`);
+    },
+
+    // Rientro automatico: il telefono conserva il token segreto della squadra
+    rejoin(socket, data) {
+        const team = typeof data.token === 'string' && game.teams.find(t => t.token === data.token);
+        if (!team) return socket.emit('left', {});
+        attach(socket, team);
+    },
+
+    // Rientro da un altro telefono: decide il giudice
+    claim(socket, data) {
+        const team = findTeam(data.teamId);
+        if (!team || team.socketId || socket.data.teamId) return;
+        socket.data.claim = team.id;
+        io.to('judge').emit('claim', { socketId: socket.id, teamId: team.id, name: team.name });
+    },
+
+    buzz(socket) {
+        const team = findTeam(socket.data.teamId);
+        if (!team || game.phase !== 'open' || game.excluded.has(team.id)) return;
+        game.phase = 'booked';
+        game.bookedId = team.id;
+        broadcast();
+    }
 };
 
-// Genera un token univoco per la squadra
-function generateToken() {
-    return crypto.randomBytes(16).toString('hex');
+// ---------------------------------------------------------------- giudice
+
+const judgeEvents = {
+    start() {
+        game.active = true;
+    },
+    new_round() {
+        game.phase = 'idle';
+        game.bookedId = null;
+        game.title = null;
+        game.excluded.clear();
+    },
+    open() {
+        if (game.phase === 'idle') game.phase = 'open';
+    },
+    close() {
+        if (game.phase === 'open') game.phase = 'idle';
+    },
+    reveal(data) {
+        game.title = cleanText(data.title, 200) || '???';
+        if (game.phase !== 'booked') game.phase = 'revealed';
+    },
+    answer(data) {
+        const team = findTeam(game.bookedId);
+        if (!team || !Number.isInteger(data.delta)) return;
+        team.score += data.delta;
+        if (data.exclude) game.excluded.add(team.id);
+        game.bookedId = null;
+        game.phase = game.title ? 'revealed' : 'idle';
+    },
+    adjust(data) {
+        const team = findTeam(data.teamId);
+        if (team && Number.isInteger(data.delta)) team.score += data.delta;
+    },
+    remove(data) {
+        removeTeam(data.teamId);
+    },
+    claim_reply(data) {
+        const socket = io.sockets.sockets.get(data.socketId);
+        const team = socket && findTeam(socket.data.claim);
+        if (!socket) return;
+        socket.data.claim = null;
+        if (!data.ok || !team || team.socketId) {
+            return socket.emit('problem', { message: 'Il giudice non ha confermato il rientro.' });
+        }
+        team.token = newId(16);
+        attach(socket, team);
+    },
+    reset() {
+        game = freshGame();
+        for (const s of io.sockets.sockets.values()) s.data.teamId = null;
+        io.emit('left', { message: 'Partita finita. Grazie per aver giocato!' });
+    }
+};
+
+function isJudge(socket) {
+    const { role, key } = socket.handshake.auth || {};
+    if (role !== 'judge') return false;
+    return /^(::1|127\.|::ffff:127\.)/.test(socket.handshake.address) || key === JUDGE_KEY;
 }
 
-// Genera un ID sessione
-function generateSessionId() {
-    return crypto.randomBytes(8).toString('hex');
+// Un messaggio malformato non deve mai far cadere il server
+function listen(socket, event, handler) {
+    socket.on(event, (data, ack) => {
+        try {
+            handler(data && typeof data === 'object' ? data : {});
+        } catch (err) {
+            console.error(`Errore gestendo "${event}":`, err);
+        }
+        if (typeof ack === 'function') ack(publicState());
+    });
 }
 
-// API per ottenere la lista delle GIF disponibili
-app.get('/api/gifs', (req, res) => {
-    const gifDir = path.join(process.cwd(), 'GIF');
-    fs.readdir(gifDir, (err, files) => {
-        if (err) {
-            return res.json([]);
+io.on('connection', socket => {
+    if (isJudge(socket)) {
+        socket.join('judge');
+        for (const [event, handler] of Object.entries(judgeEvents)) {
+            listen(socket, event, data => { handler(data); broadcast(); });
         }
-        const allGifs = files.filter(f => /\.(gif|png|jpg|jpeg|webp)$/i.test(f));
-        res.json(allGifs);
-    });
-});
-
-// API per ottenere la lista dei suoni disponibili
-app.get('/api/sounds', (req, res) => {
-    const soundDir = path.join(process.cwd(), 'Sounds');
-    fs.readdir(soundDir, (err, files) => {
-        if (err) {
-            return res.json([]);
-        }
-        const allSounds = files.filter(f => /\.(mp3|wav|ogg|m4a)$/i.test(f));
-        res.json(allSounds);
-    });
-});
-
-// API per ottenere suggerimenti casuali per nomi squadre e membri
-app.get('/api/hints', (req, res) => {
-    const hintsDir = path.join(process.cwd(), 'Hint');
-    let teamHints = [];
-    let memberHints = [];
-
-    try {
-        const teamFile = path.join(hintsDir, 'nomi_squadre.txt');
-        if (fs.existsSync(teamFile)) {
-            const content = fs.readFileSync(teamFile, 'utf8');
-            teamHints = content.split(',').map(s => s.trim()).filter(s => s.length > 0);
-        }
-    } catch (e) {
-        console.log('Nessun file nomi_squadre.txt trovato');
-    }
-
-    try {
-        const memberFile = path.join(hintsDir, 'nomi_membri.txt');
-        if (fs.existsSync(memberFile)) {
-            const content = fs.readFileSync(memberFile, 'utf8');
-            memberHints = content.split(',').map(s => s.trim()).filter(s => s.length > 0);
-        }
-    } catch (e) {
-        console.log('Nessun file nomi_membri.txt trovato');
-    }
-    
-    const shuffleAndPick = (arr, count) => {
-        const shuffled = [...arr].sort(() => Math.random() - 0.5);
-        return shuffled.slice(0, Math.min(count, shuffled.length));
-    };
-    
-    res.json({
-        teamSuggestions: shuffleAndPick(teamHints, 3),
-        memberSuggestions: shuffleAndPick(memberHints, 3)
-    });
-});
-
-// NUOVO: API per ottenere lo stato della sessione (squadre disconnesse a cui riconnettersi)
-app.get('/api/session', (req, res) => {
-    if (!gameSession.active) {
-        return res.json({ active: false, disconnectedTeams: [] });
-    }
-    
-    // Restituisci le squadre disconnesse (senza token, per sicurezza)
-    const disconnectedTeams = gameSession.teams
-        .filter(t => !t.connected)
-        .map(t => ({
-            name: t.name,
-            members: t.members,
-            gif: t.gif,
-            sound: t.sound,
-            score: t.score
-        }));
-    
-    res.json({
-        active: true,
-        sessionId: gameSession.sessionId,
-        disconnectedTeams: disconnectedTeams
-    });
-});
-
-let buzzerLocked = true;
-
-// Helper: ottieni dati squadre per broadcast (senza token)
-function getTeamsForBroadcast() {
-    return gameSession.teams.map(t => ({
-        id: t.id,
-        name: t.name,
-        members: t.members,
-        gif: t.gif,
-        sound: t.sound,
-        score: t.score,
-        connected: t.connected
-    }));
-}
-
-io.on('connection', (socket) => {
-    // Invia stato attuale
-    socket.emit('update_teams', getTeamsForBroadcast());
-    socket.emit('used_resources', { gifs: Array.from(usedGifs), sounds: Array.from(usedSounds) });
-    
-    // NUOVO: Invia stato sessione
-    if (gameSession.active) {
-        const disconnectedTeams = gameSession.teams
-            .filter(t => !t.connected)
-            .map(t => ({
-                name: t.name,
-                members: t.members,
-                gif: t.gif,
-                sound: t.sound,
-                score: t.score
-            }));
-        socket.emit('session_status', {
-            active: true,
-            sessionId: gameSession.sessionId,
-            disconnectedTeams: disconnectedTeams
-        });
+    } else if (socket.handshake.auth?.role === 'judge') {
+        socket.emit('not_judge');
     } else {
-        socket.emit('session_status', { active: false, disconnectedTeams: [] });
+        for (const [event, handler] of Object.entries(phoneEvents)) {
+            listen(socket, event, data => handler(socket, data));
+        }
     }
+    socket.emit('state', publicState());
 
-    // Registrazione Squadra (dal telefono)
-    socket.on('register_team', (data) => {
-        // Verifica che GIF e suono non siano già usati
-        if (usedGifs.has(data.gif)) {
-            socket.emit('registration_error', { message: 'Questa GIF è già stata scelta da un\'altra squadra!' });
-            return;
-        }
-        if (usedSounds.has(data.sound)) {
-            socket.emit('registration_error', { message: 'Questo suono è già stato scelto da un\'altra squadra!' });
-            return;
-        }
-        
-        // Marca GIF e suono come usati
-        usedGifs.add(data.gif);
-        usedSounds.add(data.sound);
-        
-        // Genera token per questa squadra
-        const sessionToken = generateToken();
-        
-        const newTeam = {
-            id: socket.id,
-            sessionToken: sessionToken,
-            name: data.name,
-            members: data.members,
-            gif: data.gif,
-            sound: data.sound,
-            score: 0,
-            connected: true
-        };
-        gameSession.teams.push(newTeam);
-        
-        // Notifica tutti dell'aggiornamento
-        io.emit('update_teams', getTeamsForBroadcast());
-        io.emit('used_resources', { gifs: Array.from(usedGifs), sounds: Array.from(usedSounds) });
-        
-        // Conferma registrazione al client con il token
-        socket.emit('registration_success', { sessionToken: sessionToken });
-        
-        // Aggiorna lista squadre disconnesse per tutti
-        broadcastDisconnectedTeams();
-        
-        console.log(`Squadra registrata: ${data.name} (GIF: ${data.gif}, Sound: ${data.sound})`);
-    });
-
-    // NUOVO: Riconnessione squadra
-    socket.on('rejoin_team', (data) => {
-        const { teamName, sessionToken } = data;
-        
-        // Cerca la squadra
-        const team = gameSession.teams.find(t => t.name === teamName);
-        
-        if (!team) {
-            socket.emit('rejoin_error', { message: 'Squadra non trovata!' });
-            return;
-        }
-        
-        if (team.connected) {
-            socket.emit('rejoin_error', { message: 'Questa squadra è già connessa!' });
-            return;
-        }
-        
-        // Verifica il token (se fornito) o permetti riconnessione senza token se la squadra è disconnessa
-        if (sessionToken && team.sessionToken !== sessionToken) {
-            // Token sbagliato, ma se la squadra è disconnessa permettiamo comunque
-            console.log(`Riconnessione senza token valido per squadra: ${teamName}`);
-        }
-        
-        // Aggiorna l'ID del socket e marca come connessa
-        team.id = socket.id;
-        team.connected = true;
-        
-        // Invia conferma con tutti i dati della squadra
-        socket.emit('rejoin_success', {
-            sessionToken: team.sessionToken,
-            name: team.name,
-            members: team.members,
-            gif: team.gif,
-            sound: team.sound,
-            score: team.score
-        });
-        
-        // Notifica tutti dell'aggiornamento
-        io.emit('update_teams', getTeamsForBroadcast());
-        broadcastDisconnectedTeams();
-        
-        console.log(`Squadra riconnessa: ${team.name}`);
-    });
-
-    // Prenotazione (Buzz)
-    socket.on('buzz', () => {
-        if (!buzzerLocked) {
-            buzzerLocked = true;
-            
-            const team = gameSession.teams.find(t => t.id === socket.id);
-            if (team) {
-                io.emit('team_buzzed', {
-                    id: team.id,
-                    name: team.name,
-                    gif: team.gif,
-                    sound: team.sound
-                });
-                io.emit('buzzer_status', 'locked');
-            }
-        }
-    });
-
-    // Azioni del Giudice
-    socket.on('judge_action', (action) => {
-        switch(action.type) {
-            case 'start_game':
-                // NUOVO: Attiva la sessione quando il gioco inizia
-                gameSession.active = true;
-                gameSession.sessionId = generateSessionId();
-                console.log(`Sessione di gioco avviata: ${gameSession.sessionId}`);
-                io.emit('session_status', {
-                    active: true,
-                    sessionId: gameSession.sessionId,
-                    disconnectedTeams: []
-                });
-                break;
-                
-            case 'unlock_buzzer':
-                buzzerLocked = false;
-                io.emit('buzzer_status', 'active');
-                break;
-                
-            case 'lock_buzzer':
-                buzzerLocked = true;
-                io.emit('buzzer_status', 'locked');
-                break;
-                
-            case 'update_score':
-                const team = gameSession.teams.find(t => t.id === action.teamId);
-                if (team) {
-                    team.score += action.delta;
-                    io.emit('update_teams', getTeamsForBroadcast());
-                }
-                break;
-                
-            case 'reset_round':
-                buzzerLocked = true;
-                io.emit('reset_round');
-                io.emit('buzzer_status', 'locked');
-                break;
-                
-            case 'reset_game':
-                // Reset completo del gioco
-                gameSession = {
-                    active: false,
-                    sessionId: null,
-                    teams: []
-                };
-                usedGifs.clear();
-                usedSounds.clear();
-                buzzerLocked = true;
-                io.emit('update_teams', []);
-                io.emit('used_resources', { gifs: [], sounds: [] });
-                io.emit('session_status', { active: false, disconnectedTeams: [] });
-                io.emit('game_reset');
-                console.log('Gioco resettato dal giudice');
-                break;
-        }
-    });
-
-    // Disconnessione
     socket.on('disconnect', () => {
-        const team = gameSession.teams.find(t => t.id === socket.id);
-        if (team) {
-            if (gameSession.active) {
-                // NUOVO: Se il gioco è attivo, non rimuovere la squadra, solo marca come disconnessa
-                team.connected = false;
-                console.log(`Squadra disconnessa (può riconnettersi): ${team.name}`);
-                
-                // Notifica tutti che questa squadra è disconnessa
-                io.emit('update_teams', getTeamsForBroadcast());
-                broadcastDisconnectedTeams();
-            } else {
-                // Se il gioco non è attivo, rimuovi completamente
-                usedGifs.delete(team.gif);
-                usedSounds.delete(team.sound);
-                gameSession.teams = gameSession.teams.filter(t => t.id !== socket.id);
-                console.log(`Squadra rimossa: ${team.name} (GIF: ${team.gif} e Sound: ${team.sound} ora disponibili)`);
-                
-                io.emit('update_teams', getTeamsForBroadcast());
-                io.emit('used_resources', { gifs: Array.from(usedGifs), sounds: Array.from(usedSounds) });
-            }
+        const team = findTeam(socket.data.teamId);
+        if (team && team.socketId === socket.id) {
+            team.socketId = null;
+            broadcast();
         }
     });
 });
 
-// Helper: broadcast lista squadre disconnesse
-function broadcastDisconnectedTeams() {
-    const disconnectedTeams = gameSession.teams
-        .filter(t => !t.connected)
-        .map(t => ({
-            name: t.name,
-            members: t.members,
-            gif: t.gif,
-            sound: t.sound,
-            score: t.score
-        }));
-    
-    io.emit('session_status', {
-        active: gameSession.active,
-        sessionId: gameSession.sessionId,
-        disconnectedTeams: disconnectedTeams
-    });
-}
+// ---------------------------------------------------------------- avvio
 
-// Avvio Server
-const PORT = 3000;
-server.listen(PORT, () => {
-    const ipAddress = ip.address();
-    const url = `http://${ipAddress}:${PORT}/mobile.html`;
+server.on('error', err => {
+    if (err.code === 'EADDRINUSE') {
+        console.error(`\nLa porta ${PORT} è già occupata: Sarabanda è forse già aperto in un'altra finestra?\n`);
+    } else {
+        console.error(err);
+    }
+    // Lascia leggere il messaggio a chi ha aperto l'eseguibile con un doppio click
+    setTimeout(() => process.exit(1), process.pkg ? 15000 : 0);
+});
 
-    console.log(`\n--- SARABANDA SERVER PRONTO ---`);
-    console.log(`Il Giudice deve aprire: http://localhost:${PORT}`);
-    console.log(`\nFai scansionare questo QR Code agli amici per giocare:`);
-
-    // Genera il QR Code piccolo nel terminale
-    qrcode.generate(url, {small: true});
-
-    console.log(`(Oppure digita: ${url})\n`);
+server.listen(PORT, async () => {
+    const [first] = localAddresses();
+    console.log('\n--- SARABANDA ---\n');
+    console.log(`Giudice, su questo PC:       http://localhost:${PORT}`);
+    if (!first) return console.log('\nNessuna rete trovata: collega il PC al WiFi e riavvia.');
+    console.log(`Giudice, da un altro device: http://${first.address}:${PORT}/?k=${JUDGE_KEY}`);
+    console.log(`Squadre, dal telefono:       ${joinUrl(first.address)}\n`);
+    console.log(await QRCode.toString(joinUrl(first.address), { type: 'terminal', small: true }));
 });

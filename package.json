@@ -5,12 +5,18 @@
   "main": "server.js",
   "bin": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "gif": "node tools/gif.js",
+    "build": "npx --yes @yao-pkg/pkg . --targets node22-win-x64 --output SarabandaGame.exe"
   },
   "dependencies": {
-    "express": "^4.22.1",
-    "ip": "^1.1.8",
-    "qrcode-terminal": "^0.12.0",
-    "socket.io": "^4.7.4"
+    "express": "^4.22.3",
+    "qrcode": "^1.5.4",
+    "socket.io": "^4.8.4"
+  },
+  "pkg": {
+    "assets": [
+      "node_modules/socket.io/client-dist/**/*"
+    ]
   }
 }
