@@ -20,6 +20,9 @@ body { min-height: 100vh; }
 #drop.over { background-color: var(--yellow); }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 
+#modes { display: flex; gap: 8px; }
+#clear-songs { margin-left: auto; }
+
 #lobby-teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; }
 .ticket { display: grid; grid-template-columns: 64px 1fr auto; gap: 12px; align-items: center; }
 .ticket .avatar { width: 64px; height: 64px; }
@@ -39,6 +42,21 @@ body { min-height: 100vh; }
 .curtain.left { left: 0; } .curtain.right { right: 0; }
 .stage .valance { position: relative; z-index: 3; }
 #eq { position: absolute; left: 7vw; top: 0; width: 86vw; height: calc(100% - 92px); }
+
+/* Modalità film: lo schermo riempie il palco, l'insegna si fa piccola in alto */
+#screen { position: absolute; z-index: 1; left: calc(7vw + 12px); top: 136px; width: calc(86vw - 24px); height: calc(100% - 136px - var(--floor, 260px)); object-fit: contain; }
+#screen[hidden] { display: none; }
+.stage.cinema .sign { margin: 12px auto auto; padding: 8px 20px; }
+.stage.cinema .sign h2 { font-size: 30px; }
+.stage.cinema .sign p { display: none; }
+.stage.cinema #eq { visibility: hidden; }
+/* Podi bassi finché si guarda */
+.stage.cinema .floor { padding-bottom: 8px; }
+.stage.cinema .floor .screen { width: 64px; }
+.stage.cinema .floor .adjust { display: none; }
+.stage.cinema .floor .desk { padding: 6px 6px 10px; }
+.stage.cinema .floor .name { height: auto; max-height: 2.1em; }
+.stage.cinema .floor .score { margin: 4px 6px 0; }
 
 .hud { position: absolute; z-index: 4; top: 60px; left: calc(7vw + 20px); right: calc(7vw + 20px); display: flex; justify-content: space-between; align-items: start; }
 .hud > div:last-child { gap: 4px; }

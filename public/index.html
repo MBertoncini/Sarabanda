@@ -22,7 +22,14 @@
             </section>
             <div class="lobby-main">
                 <section class="panel">
-                    <div class="row"><h2>Canzoni</h2><button class="ghost-btn" id="clear-songs" hidden>Svuota la lista</button></div>
+                    <div class="row">
+                        <h2>Si gioca con</h2>
+                        <button class="ghost-btn" id="clear-songs" hidden></button>
+                        <div id="modes" role="group" aria-label="Modalità">
+                            <button class="btn" data-mode="canzoni"><i data-sprite="disc"></i>Canzoni</button>
+                            <button class="btn" data-mode="film"><i data-sprite="play"></i>Film</button>
+                        </div>
+                    </div>
                     <button id="drop"><i data-sprite="disc" data-scale="4"></i><span id="drop-text">Trascina qui le canzoni<br>o clicca per sceglierle</span></button>
                     <input type="file" id="files" multiple accept="audio/*" hidden>
                 </section>
@@ -43,6 +50,7 @@
     <main id="game" hidden>
         <div class="stage">
             <canvas id="eq"></canvas>
+            <video id="screen" playsinline disablepictureinpicture hidden></video>
             <div class="curtain left"></div><div class="curtain right"></div>
             <div class="valance"></div>
             <div class="hud">
@@ -58,7 +66,7 @@
             <div class="floor"><div id="podiums"></div></div>
         </div>
         <div class="controls">
-            <button class="btn green" id="next"><i data-sprite="play"></i>Nuova canzone <kbd>SPAZIO</kbd></button>
+            <button class="btn green" id="next"><i data-sprite="play"></i><span id="next-label">Nuova canzone</span> <kbd>SPAZIO</kbd></button>
             <button class="btn" id="pause"></button>
             <button class="btn yellow" id="reveal"><i data-sprite="eye"></i>Rivela <kbd>R</kbd></button>
             <button class="btn" id="open-songs"><i data-sprite="list"></i>Scaletta</button>
@@ -88,7 +96,7 @@
             <fieldset>
                 <legend>Punti</legend>
                 <label class="choice"><input type="radio" name="system" value="classic"><span>Classico<small>Giusto +1, sbagliato -1</small></span></label>
-                <label class="choice"><input type="radio" name="system" value="full"><span>Titolo e artista<small>Entrambi +2, uno solo +1, nessuno -2</small></span></label>
+                <label class="choice"><input type="radio" name="system" value="full"><span><span id="full-label">Titolo e artista</span><small>Entrambi +2, uno solo +1, nessuno -2</small></span></label>
             </fieldset>
             <fieldset>
                 <legend>Risposte</legend>
@@ -107,7 +115,7 @@
         <div class="row"><h2>Scaletta</h2><button class="btn icon close" aria-label="Chiudi"><i data-sprite="cross"></i></button></div>
         <p>Occhio: qui si leggono i titoli.</p><br>
         <ul id="songs"></ul>
-        <br><button class="btn yellow" id="more-songs">Aggiungi canzoni</button>
+        <br><button class="btn yellow" id="more-songs">Aggiungi file</button>
     </dialog>
 
     <dialog id="qr" class="join">

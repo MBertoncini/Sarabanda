@@ -1,5 +1,5 @@
 import { avatar, fitText, h, hydrateSprites, installTiles, medal, splitTitle, sprite, syncList, toaster } from './pixel.js';
-import { clearSongs, loadSongs, saveSongs, songFromFile } from './songs.js';
+import { loadFilms, loadSongs, removeSongs, saveSongs, songFromFile } from './songs.js';
 import { Player } from './player.js';
 import { celebration } from './celebrate.js';
 import { omino } from './omino.js';
@@ -8,7 +8,7 @@ const $ = id => document.getElementById(id);
 installTiles();
 hydrateSprites();
 const toast = toaster($('toast'));
-const player = new Player();
+const player = new Player($('screen'));
 const party = celebration($('party'));
 
 const SYSTEMS = {
@@ -23,6 +23,25 @@ const SYSTEMS = {
     ]
 };
 
+// Due scalette separate: si indovina la canzone, oppure il film da cui viene
+const MODES = {
+    canzoni: {
+        next: 'Nuova canzone', question: 'Che canzone è?', counter: 'CANZONE', full: 'Titolo e artista', wait: 'Metto su il disco', accept: 'audio/*',
+        empty: 'Prima aggiungi qualche canzone.', over: 'Canzoni finite: si ricomincia da capo.',
+        clear: 'Svuota la lista', confirm: 'Togliere tutte le canzoni dalla lista? I file sul PC non si toccano.',
+        drop: ['Trascina qui le canzoni', 'o clicca per sceglierle'], remote: 'Nessuna canzone: aggiungile dal PC',
+        ready: n => n === 1 ? '1 canzone pronta' : `${n} canzoni pronte`, more: 'Aggiungine altre'
+    },
+    film: {
+        next: 'Nuovo film', question: 'Che film è?', counter: 'FILM', full: 'Film e attore', wait: 'Luci in sala, si spegne tutto', accept: 'video/*,audio/*',
+        empty: 'Prima aggiungi qualche spezzone di film.', over: 'Film finiti: si ricomincia da capo.',
+        clear: 'Togli i miei file', confirm: 'Togliere i film che hai aggiunto tu? I file sul PC non si toccano.',
+        drop: ['Trascina qui gli spezzoni', 'o clicca per sceglierle'], remote: 'Nessun film: aggiungili dal PC',
+        ready: n => n === 1 ? '1 film pronto' : `${n} film pronti`, more: 'Aggiungine altri'
+    }
+};
+let mode = localStorage.getItem('sarabanda_mode') === 'film' ? 'film' : 'canzoni';
+
 // Le regole in vigore le tiene il server; il palco le ricorda per la prossima volta
 const savedRules = { system: 'classic', timer: false, retry: false, goals: [] };
 try { Object.assign(savedRules, JSON.parse(localStorage.getItem('sarabanda_rules'))); } catch { /* restano i valori base */ }
@@ -32,11 +51,12 @@ let rules = savedRules;
 // disegnano la stessa pagina con lo stato che il palco pubblica (mirror) e gli mandano i comandi.
 let isStage = false;
 let stageOnline = false;
-let mirror = { current: null, revealed: false, countdown: null, loading: false, playing: false, ready: false, audio: true };
+let mirror = { mode: 'canzoni', current: null, revealed: false, countdown: null, loading: false, playing: false, ready: false, audio: true };
 let mirrorSongs = [];
 
 let game = { active: false, phase: 'idle', bookedId: null, excluded: [], title: null, teams: [], reached: [] };
-let songs = [];
+const library = { canzoni: [], film: [] };
+let songs = library[mode]; // la scaletta della modalità in corso
 let current = null;    // canzone in gioco
 let revealed = false;
 let countdown = null;  // numero mostrato, oppure null
@@ -82,6 +102,7 @@ socket.on('songs', list => { mirrorSongs = list; render(); });
 const commands = {
     next: () => nextSong(),
     pause: () => togglePause(),
+    mode: data => setMode(data.mode),
     reveal: () => reveal(),
     play: ({ id }) => {
         const song = songs.find(s => s.id === id);
@@ -112,7 +133,23 @@ function act(name, data = {}) {
 
 socket.on('celebrate', data => {
     if (isStage) closeWindows();
-    party.start(data, () => { if (isStage) player.fanfare(); });
+    if (!isStage) return party.start(data);
+    const theme = player.loadTheme(data.show);
+    let over = false, paused = null;
+    party.start(data, async () => {
+        const buffer = await theme;
+        if (over) return;
+        if (!buffer) return player.fanfare();
+        if (player.playing) { paused = current; player.pause(); }
+        player.playTheme(buffer);
+        render();
+    }, () => {
+        over = true;
+        player.stopTheme();
+        // Riprende la canzone di prima, se nel frattempo non è cambiata e nessuno si è prenotato
+        if (paused && paused === current && !loading && !game.bookedId) player.play();
+        render();
+    });
 });
 socket.on('celebrate_end', () => party.stop());
 $('party').addEventListener('click', () => send('celebrate_end'));
@@ -162,9 +199,18 @@ socket.on('claim_done', ({ socketId }) => {
 
 // ---------------------------------------------------------------- canzoni
 
+// Si cambia solo prima della partita, a palco fermo
+function setMode(next) {
+    if (game.active || next === mode || !Object.hasOwn(MODES, next)) return;
+    mode = next;
+    songs = library[mode];
+    localStorage.setItem('sarabanda_mode', mode);
+    render();
+}
+
 async function addSongs(files) {
     const known = new Set(songs.map(s => s.id));
-    const added = [...files].map(songFromFile).filter(s => s && !known.has(s.id));
+    const added = [...files].map(file => songFromFile(file, mode)).filter(s => s && !known.has(s.id));
     if (!added.length) return toast('Nessuna canzone nuova tra questi file.');
     songs.push(...added);
     render();
@@ -182,11 +228,11 @@ function markPlayed(list, played) {
 }
 
 function nextSong() {
-    if (!songs.length) return say('Prima aggiungi qualche canzone.');
+    if (!songs.length) return say(MODES[mode].empty);
     if (loading || game.bookedId) return;
     if (songs.every(s => s.played)) {
         markPlayed(songs, false);
-        say('Canzoni finite: si ricomincia da capo.');
+        say(MODES[mode].over);
     }
     const left = songs.filter(s => !s.played);
     playSong(left[Math.floor(Math.random() * left.length)]);
@@ -209,7 +255,7 @@ async function playSong(song) {
             return;
         }
         await send('new_round');
-        await player.load(song.file);
+        await player.load(song);
         if (cancelled()) return;
         for (countdown = 3; countdown > 0; countdown--) {
             player.tick();
@@ -250,7 +296,7 @@ function togglePause() {
     } else if (player.playing) {
         player.pause();
         send('close');
-    } else if (player.buffer && current) {
+    } else if (player.ready && current) {
         player.play();
         if (!revealed) send('open');
     }
@@ -269,8 +315,7 @@ player.onend = () => { send('close'); render(); };
 
 function stopEverything() {
     cancelStart();
-    player.pause();
-    player.buffer = null;
+    player.unload();
     current = null;
     revealed = false;
     if (songs.length) markPlayed(songs, false);
@@ -323,12 +368,12 @@ async function answer({ delta, wrong }) {
         return reveal();
     }
     player.wrong();
-    if (revealed || !player.buffer) return;
+    if (revealed || !player.ready) return;
     if (after.teams.some(t => t.connected && !after.excluded.includes(t.id))) {
         player.play();
         send('open');
     } else {
-        say('Hanno sbagliato tutti! Rivela il titolo o cambia canzone.');
+        say('Hanno sbagliato tutti! Rivela il titolo o passa alla prossima.');
     }
     render();
 }
@@ -340,6 +385,7 @@ $('booking').addEventListener('cancel', e => e.preventDefault());
 function setText(el, text) { if (el.textContent !== text) el.textContent = text; }
 
 function fitTitles() {
+    document.querySelector('.stage').style.setProperty('--floor', `${document.querySelector('.floor').offsetHeight + 12}px`);
     const title = $('sign').querySelector('h2');
     title.style.fontSize = '';
     if ($('sign').classList.contains('lit') && !$('game').hidden) {
@@ -369,15 +415,28 @@ function publish(view) {
 
 function render() {
     const view = isStage ? {
+        mode,
         current: current?.name ?? null, revealed, countdown, loading,
-        playing: player.playing, ready: Boolean(player.buffer && current), audio: player.awake
+        playing: player.playing, ready: Boolean(player.ready && current), audio: player.awake
     } : mirror;
     if (isStage) publish(view);
     draw(view, isStage ? songs : mirrorSongs);
 }
 
-function draw({ current, revealed, countdown, loading, playing, ready, audio }, songs) {
+function draw({ mode, current, revealed, countdown, loading, playing, ready, audio }, songs) {
     document.body.classList.toggle('remote', !isStage);
+    const words = MODES[mode] ?? MODES.canzoni;
+    for (const b of $('modes').children) {
+        b.classList.toggle('yellow', b.dataset.mode === mode);
+        b.setAttribute('aria-pressed', b.dataset.mode === mode);
+    }
+    setText($('next-label'), words.next);
+    setText($('full-label'), words.full);
+    setText($('clear-songs'), words.clear);
+    $('files').accept = words.accept;
+    const cinema = isStage && Boolean(player.film && current) && !loading && !revealed; // poi la scena è del titolo
+    $('screen').hidden = !cinema;
+    document.querySelector('.stage').classList.toggle('cinema', cinema);
     $('audio-off').hidden = !isStage || audio || !songs.length;
     $('no-stage').hidden = isStage || stageOnline;
     $('no-audio').hidden = isStage || !stageOnline || audio || !songs.length;
@@ -390,10 +449,10 @@ function draw({ current, revealed, countdown, loading, playing, ready, audio }, 
     $('game').hidden = !game.active;
     $('no-teams').hidden = game.teams.length > 0;
     $('start').disabled = !songs.length || !game.teams.length;
-    $('clear-songs').hidden = !isStage || !songs.length;
-    if (!isStage) $('drop-text').textContent = !songs.length ? 'Nessuna canzone: aggiungile dal PC' : songs.length === 1 ? '1 canzone pronta sul PC' : `${songs.length} canzoni pronte sul PC`;
-    else if (songs.length) $('drop-text').textContent = songs.length === 1 ? '1 canzone pronta. Aggiungine altre' : `${songs.length} canzoni pronte. Aggiungine altre`;
-    else $('drop-text').replaceChildren('Trascina qui le canzoni', h('br'), 'o clicca per sceglierle');
+    $('clear-songs').hidden = !isStage || !songs.some(s => s.file);
+    if (!isStage) $('drop-text').textContent = songs.length ? `${words.ready(songs.length)} sul PC` : words.remote;
+    else if (songs.length) $('drop-text').textContent = `${words.ready(songs.length)}. ${words.more}`;
+    else $('drop-text').replaceChildren(words.drop[0], h('br'), words.drop[1]);
 
     for (const bar of $('claims').children) {
         const team = game.teams.find(t => t.id === bar.dataset.team);
@@ -430,15 +489,15 @@ function draw({ current, revealed, countdown, loading, playing, ready, audio }, 
     });
 
     const played = songs.filter(s => s.played).length;
-    setText($('counter'), `CANZONE ${played}/${songs.length}`);
+    setText($('counter'), `${words.counter} ${played}/${songs.length}`);
 
     // Insegna al centro del palco
-    let title = 'Pronti?', note = 'Premi Nuova canzone';
+    let title = 'Pronti?', note = `Premi ${words.next}`;
     if (countdown) [title, note] = [String(countdown), 'Silenzio in sala...'];
-    else if (loading) [title, note] = ['...', 'Metto su il disco'];
+    else if (loading) [title, note] = ['...', words.wait];
     else if (revealed && current) [title, note] = [splitTitle(current), ''];
-    else if (playing) [title, note] = ['Che canzone è?', 'Buzzer accesi'];
-    else if (current) [title, note] = ['Che canzone è?', 'In pausa'];
+    else if (playing) [title, note] = [words.question, 'Buzzer accesi'];
+    else if (current) [title, note] = [words.question, 'In pausa'];
     setText($('sign').querySelector('h2'), title);
     setText($('sign').querySelector('p'), note);
     $('sign').classList.toggle('big', Boolean(countdown));
@@ -547,12 +606,14 @@ addEventListener('dragover', e => { e.preventDefault(); $('drop').classList.add(
 addEventListener('dragleave', () => $('drop').classList.remove('over'));
 addEventListener('drop', e => { e.preventDefault(); $('drop').classList.remove('over'); if (isStage) addSongs(e.dataTransfer.files); });
 $('clear-songs').addEventListener('click', () => {
-    if (!confirm('Togliere tutte le canzoni dalla lista? I file sul PC non si toccano.')) return;
-    songs = [];
-    clearSongs().catch(console.error);
+    if (!confirm(MODES[mode].confirm)) return;
+    // I film scaricati restano: si tolgono solo i file aggiunti a mano
+    removeSongs(songs.filter(s => s.file)).catch(console.error);
+    songs = library[mode] = songs.filter(s => !s.file);
     render();
 });
 
+for (const b of $('modes').children) b.addEventListener('click', () => act('mode', { mode: b.dataset.mode }));
 $('start').addEventListener('click', () => send('start'));
 $('take-stage').addEventListener('click', () => send('take_stage'));
 document.querySelectorAll('.open-judge').forEach(b => b.addEventListener('click', openJudgeQr));
@@ -614,8 +675,15 @@ addEventListener('keydown', e => {
 // SPAZIO su un bottone appena cliccato non deve premerlo di nuovo
 addEventListener('keyup', e => { if (e.code === 'Space' && game.active && !document.querySelector('dialog[open]')) e.preventDefault(); });
 
-loadSongs().then(saved => {
-    const known = new Set(songs.map(s => s.id));
-    songs = [...saved.filter(s => !known.has(s.id)), ...songs];
+const orEmpty = list => list.catch(err => { console.error(err); return []; });
+Promise.all([orEmpty(loadSongs()), orEmpty(loadFilms())]).then(([saved, films]) => {
+    // Dei film scaricati il browser ricorda solo quali sono già passati
+    const played = new Set(saved.filter(s => s.played).map(s => s.id));
+    films.forEach(f => { f.played = played.has(f.id); });
+    const found = [...films, ...saved.filter(s => s.file)];
+    for (const name of Object.keys(library)) {
+        const known = new Set(library[name].map(s => s.id));
+        library[name].unshift(...found.filter(s => (s.mode ?? 'canzoni') === name && !known.has(s.id)));
+    }
     render();
-}).catch(console.error);
+});

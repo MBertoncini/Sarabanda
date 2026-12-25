@@ -7,6 +7,7 @@
   "scripts": {
     "start": "node server.js",
     "facce": "node tools/facce.js",
+    "film": "node tools/film.js",
     "build": "npx --yes @yao-pkg/pkg . --targets node22-win-x64 --output SarabandaGame.exe"
   },
   "dependencies": {

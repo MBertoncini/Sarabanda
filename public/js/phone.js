@@ -238,9 +238,9 @@ function describe(me) {
         const team = game.teams.find(t => t.id === game.bookedId);
         return team === me ? ['mine', 'Tocca a voi!', 'Dite la risposta ad alta voce'] : ['other', team.name, 'si è prenotata'];
     }
-    if (game.phase === 'revealed') return ['off', splitTitle(game.title), 'Era questa!'];
+    if (game.phase === 'revealed') return ['off', splitTitle(game.title), 'Ecco la risposta!'];
     if (game.excluded.includes(me.id)) return ['off', 'Sbagliato!', 'Fuori fino alla prossima canzone'];
-    if (game.phase === 'open') return ['on', 'Che canzone è?', 'Premete per primi!'];
+    if (game.phase === 'open') return ['on', 'Lo riconoscete?', 'Premete per primi!'];
     return ['off', 'Orecchie aperte', 'La musica sta per partire'];
 }
 

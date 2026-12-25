@@ -23,6 +23,18 @@ Sul PC premi **Giudica dal telefono** e inquadra il codice: il telefono diventa 
 
 Il codice vale finché il server resta acceso. Non mostrarlo alle squadre: chi lo inquadra comanda la partita. Lo stesso indirizzo (`/?k=...`) è scritto nella finestra del server. Se la pagina sul PC è chiusa, può suonare un altro dispositivo: si preme **Suona da qui** e si caricano lì le canzoni.
 
+## Modalità film
+
+Nella prima schermata, sotto **Si gioca con**, scegli **Film**: sul palco si vede uno spezzone e bisogna indovinare il film. Quando una squadra si prenota il video si ferma. La scaletta dei film è separata da quella delle canzoni; per aggiungerne altri basta trascinare nella pagina i video (MP4, M4V, WebM) mentre è scelto Film: il nome del file è il titolo.
+
+Gli spezzoni durano fino a 40 secondi e sono presi dai trailer italiani ufficiali del catalogo Apple: ripartono da capo finché qualcuno indovina e funzionano senza internet. Stanno in `public/film/` (circa 2 GB), che non finisce su Git perché i film sono protetti da diritto d'autore. Su un altro PC copia la cartella, oppure scaricali di nuovo:
+
+```bash
+npm run film
+```
+
+L'elenco è in `tools/film.json`: `start` è il secondo da cui parte lo spezzone, `length` quanto dura. Dopo averlo cambiato, ripeti `npm run film`.
+
 ## Come si gioca
 
 1. Trascina le canzoni nella pagina. Restano salvate nel browser anche se la ricarichi. Il nome del file è il titolo da indovinare.
@@ -61,6 +73,7 @@ Si scatta dal telefono o si prende dalla galleria, poi si trascina e si ingrandi
 ## Personalizzare
 
 - **Facce:** metti PNG, JPG, WebP o GIF in `Facce/`; il nome del file è il nome della faccia. Le foto vengono ritagliate a ovale, i PNG trasparenti restano come sono; delle GIF si usa solo il primo fotogramma. Le facce di serie sono disegnate in `tools/facce.js` e si rigenerano con `npm run facce`.
+- **Musica degli artisti:** quando una stella sale sul palco parte la sua canzone. Metti gli MP3 in `public/musica/` con questi nomi: `freddie`, `michael`, `bowie`, `angus`, `celentano`, `carra` (per esempio `michael.mp3`). Partono dall'inizio del file, quindi ritaglia il pezzo migliore: lo spettacolo dura 13 secondi, 22 all'ultimo obiettivo. Se un file manca, suona la fanfara. La cartella non finisce su Git, perché le canzoni sono protette da diritto d'autore.
 - **Suoni:** MP3, WAV, OGG o M4A in `Sounds/`.
 - **Nomi suggeriti:** `Hint/nomi_squadre.txt` e `Hint/nomi_membri.txt`, separati da virgole. I nomi delle squadre possono avere al massimo 24 caratteri.
 - **Grafica:** gli sprite sono disegnati a caratteri in `public/js/pixel.js`, i cantanti in `public/js/singers.js`, le loro scene in `public/js/celebrate.js`.
@@ -75,6 +88,7 @@ public/js/celebrate.js, singers.js   spettacolo di chi raggiunge un obiettivo
 public/js/omino.js   l'omino animato di ogni squadra
 public/js/pixel.js   sprite, sfondi e aiuti condivisi
 tools/facce.js       disegna le facce buffe
+tools/film.js        scarica gli spezzoni elencati in film.json
 ```
 
 ## Rigenerare l'eseguibile

@@ -452,7 +452,7 @@ export function drawFrame(g, show, t, face) {
 }
 
 export function celebration(root) {
-    let timer = null, frame = 0;
+    let timer = null, frame = 0, finished = null;
 
     function stop() {
         clearTimeout(timer);
@@ -460,10 +460,14 @@ export function celebration(root) {
         timer = null;
         root.hidden = true;
         root.replaceChildren();
+        const done = finished;
+        finished = null;
+        done?.();
     }
 
-    function start({ name, avatar, points, show, encore: again, delay = 0 }, onstart) {
+    function start({ name, avatar, points, show, encore: again, delay = 0 }, onstart, onstop) {
         stop();
+        finished = onstop;
         const face = faceOf(avatar);
 
         timer = setTimeout(() => {
